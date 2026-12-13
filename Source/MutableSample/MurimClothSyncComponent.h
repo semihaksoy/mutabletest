@@ -70,6 +70,14 @@ public:
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Murim|Cloth")
 	int32 SyncCount = 0;
 
+	/** Wall-clock GameThread duration (ms) of the last SyncClothToReshapedMutableMesh call on this actor. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Murim|Cloth")
+	float LastSyncDurationMs = 0.0f;
+
+	/** True while waiting for the next frame slot under murim.ClothMaxSyncsPerFrame staggered NPC budget. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Murim|Cloth")
+	bool bPendingDeferredSync = false;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;

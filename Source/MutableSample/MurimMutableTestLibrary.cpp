@@ -4910,6 +4910,24 @@ bool UMurimMutableTestLibrary::SyncClothToReshapedMutableMesh(USkeletalMeshCompo
 		{
 			continue;
 		}
+		// P2.1 Per-NPC Isolation Guard: never mutate a shared template UClothingAssetCommon across multiple NPCs!
+		// If Mutable attached a shared asset whose Outer != this generated USkeletalMesh, duplicate it privately onto SkelMesh.
+		if (ClothAsset->GetOuter() != SkelMesh)
+		{
+			if (UClothingAssetCommon* ClonedCloth = DuplicateObject<UClothingAssetCommon>(ClothAsset, SkelMesh))
+			{
+				TArray<TObjectPtr<UClothingAssetBase>>& MeshAssets = SkelMesh->GetMeshClothingAssets();
+				for (TObjectPtr<UClothingAssetBase>& Entry : MeshAssets)
+				{
+					if (Entry == ClothAsset)
+					{
+						Entry = ClonedCloth;
+						break;
+					}
+				}
+				ClothAsset = ClonedCloth;
+			}
+		}
 		const int32 ClothLodIdx = Sec.ClothingData.AssetLodIndex;
 		if (!ClothAsset->LodData.IsValidIndex(ClothLodIdx))
 		{

@@ -77,6 +77,18 @@ public:
 	UFUNCTION()
 	FString SetPhysique(float PhysiqueFat, float PhysiqueMuscle);
 
+	/** Sets character height via Uniform Actor Scale [0.92 .. 1.08] (keeps Mutable, capsules & Chaos Cloth 100% synced). */
+	UFUNCTION()
+	FString SetHeightScale(float HeightScale);
+
+	/** Switches live lobby character between Male (`CO_MurimMale_CrimsonTest`) and Female (`CO_MurimFemale_CrimsonTest`). */
+	UFUNCTION()
+	FString SetGender(const FString& Gender);
+
+	/** Atomically applies 3-channel RGB Outfit Dye preset (sRGB [0..1] channels + Strength) in a single Mutable update. */
+	UFUNCTION()
+	FString ApplyDyePreset(float Strength, float R1, float G1, float B1, float R2, float G2, float B2, float R3, float G3, float B3);
+
 	/** Sets a color parameter from sRGB [0..1] channels (converted to linear for UE Mutable materials). */
 	UFUNCTION()
 	FString SetColorParam(const FString& ParamName, float R, float G, float B, float A);
@@ -221,7 +233,12 @@ public:
 	void SyncLegacyStateCamera(const FString& StateName);
 
 	/** Executes a JS notification on both browser panels safely. */
+	UFUNCTION(BlueprintCallable, Category = "Murim|LobbyUI")
 	void BroadcastJsEvent(const FString& JsCode);
+
+	/** Exposes the live UI bridge object for Blueprint/Python QA automation. */
+	UFUNCTION(BlueprintCallable, Category = "Murim|LobbyUI")
+	UMurimLobbyUIBridge* GetBridge() const { return BridgeObject; }
 
 private:
 	void TryActivateOnLobbyWorld();

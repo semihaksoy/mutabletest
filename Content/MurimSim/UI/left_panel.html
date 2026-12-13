@@ -470,11 +470,110 @@
           const p = appState.params[s.param];
           if (p) slotsSec.appendChild(createCyclerRow(p, s.label));
         });
+        slotsSec.appendChild(document.createElement("div"));
         container.appendChild(slotsSec);
+
+        // 3-Channel RGB Outfit Dye section (P1.4)
+        const dyeStrP = appState.params["DyeStrength"];
+        const dyeP1 = appState.params["DyePrimaryRGB"];
+        const dyeP2 = appState.params["DyeSecondaryRGB"];
+        const dyeP3 = appState.params["DyeAccentRGB"];
+        if (dyeStrP && dyeP1) {
+          const dyeSec = document.createElement("div");
+          dyeSec.className = "section";
+          dyeSec.innerHTML = `<div class="section-head"><span class="section-label">Outfit Dye (3-Ch RGB)</span><span class="pill-badge">${((dyeStrP.value || 0) * 100).toFixed(0)}%</span></div>`;
+          const dyeGrid = document.createElement("div");
+          dyeGrid.className = "btn-grid cols-3";
+          [
+            { label: "Default",  s: 0.0, c1: "#ffffff", c2: "#ffffff", c3: "#ffffff" },
+            { label: "Jade",     s: 1.0, c1: "#2a8ea0", c2: "#e8bc42", c3: "#282834" },
+            { label: "Gold",     s: 1.0, c1: "#c89b32", c2: "#542220", c3: "#201e24" },
+            { label: "Obsidian", s: 1.0, c1: "#282a32", c2: "#9e2428", c3: "#c9a648" },
+            { label: "Amethyst", s: 1.0, c1: "#683c94", c2: "#d4b468", c3: "#24202c" },
+            { label: "Bamboo",   s: 1.0, c1: "#3a784c", c2: "#ccb276", c3: "#2a2622" }
+          ].forEach((dp) => {
+            const b = document.createElement("button");
+            b.className = "m-btn";
+            b.textContent = dp.label;
+            b.onclick = async () => {
+              const [r1, g1, b1] = hexToRgba01(dp.c1);
+              const [r2, g2, b2] = hexToRgba01(dp.c2);
+              const [r3, g3, b3] = hexToRgba01(dp.c3);
+              const full = await callBridge("applydyepreset", dp.s, r1, g1, b1, r2, g2, b2, r3, g3, b3);
+              if (full && full.ready) { appState = full; renderBody(); }
+            };
+            dyeGrid.appendChild(b);
+          });
+          dyeSec.appendChild(dyeGrid);
+
+          const strSl = createSlider(dyeStrP, "Dye Strength", (res) => {
+            const badge = dyeSec.querySelector(".pill-badge");
+            if (badge && res) badge.textContent = `${((res.value || 0) * 100).toFixed(0)}%`;
+          });
+          dyeSec.appendChild(strSl.wrap);
+
+          const pickRow = document.createElement("div");
+          pickRow.style.cssText = "display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px;";
+          [
+            { p: dyeP1, lbl: "Primary (R)" },
+            { p: dyeP2, lbl: "Sash (G)" },
+            { p: dyeP3, lbl: "Accent (B)" }
+          ].forEach((item) => {
+            if (!item.p) return;
+            const box = document.createElement("label");
+            box.style.cssText = "display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10px;color:var(--text-secondary);cursor:pointer;";
+            const inp = document.createElement("input");
+            inp.type = "color";
+            inp.className = "murim-color";
+            inp.style.width = "100%";
+            inp.value = item.p.hex || "#ffffff";
+            inp.oninput = async () => {
+              item.p.hex = inp.value;
+              const [r, g, b, a] = hexToRgba01(inp.value);
+              await callBridge("setcolorparam", item.p.name, r, g, b, a);
+              if ((dyeStrP.value || 0) < 0.05) {
+                dyeStrP.value = 1.0;
+                strSl.input.value = "1"; strSl.val.textContent = "1.00"; updateSliderTrackBg(strSl.input);
+                const badge = dyeSec.querySelector(".pill-badge");
+                if (badge) badge.textContent = "100%";
+                await callBridge("setfloatparam", "DyeStrength", 1.0);
+              }
+            };
+            box.appendChild(inp);
+            const sp = document.createElement("span");
+            sp.textContent = item.lbl;
+            box.appendChild(sp);
+            pickRow.appendChild(box);
+          });
+          dyeSec.appendChild(pickRow);
+          container.appendChild(dyeSec);
+        }
       }
 
-      // ---- TAB 2: BODY (2D Matrix + Presets + Dual Sliders + Collapsible Dev Morphs) ----
+      // ---- TAB 2: BODY (Gender + 2D Matrix + Presets + Fat/Muscle/Height Sliders + Collapsible Dev Morphs) ----
       function renderBodyTab(container) {
+        const curGender = appState.gender || "Male";
+        const gSec = document.createElement("div");
+        gSec.className = "section";
+        gSec.innerHTML = `<div class="section-head"><span class="section-label">Body Type</span><span class="pill-badge">${curGender}</span></div>`;
+        const gGrid = document.createElement("div");
+        gGrid.className = "btn-grid cols-2";
+        ["Male", "Female"].forEach((gName) => {
+          const b = document.createElement("button");
+          b.className = "m-btn" + (curGender === gName ? " active" : "");
+          b.textContent = gName;
+          b.onclick = async () => {
+            if (curGender === gName) return;
+            b.disabled = true;
+            const full = await callBridge("setgender", gName);
+            if (full && full.ready) { appState = full; renderNavBar(); renderBody(); }
+            b.disabled = false;
+          };
+          gGrid.appendChild(b);
+        });
+        gSec.appendChild(gGrid);
+        container.appendChild(gSec);
+
         const phys = appState.physique || { fat: 0, muscle: 0, weights: {} };
         const fatP = appState.params["PhysiqueFat"] || { name: "PhysiqueFat", min: -1, max: 1, value: phys.fat, default: 0 };
         const musP = appState.params["PhysiqueMuscle"] || { name: "PhysiqueMuscle", min: 0, max: 1, value: phys.muscle, default: 0 };
@@ -560,6 +659,57 @@
 
         slSec.appendChild(fatSl.wrap);
         slSec.appendChild(musSl.wrap);
+
+        // Height Uniform Scale slider (0.92x - 1.08x, keeps Mutable + capsules + Chaos Cloth 100% synced!)
+        const curH = typeof appState.heightScale === "number" ? appState.heightScale : 1.0;
+        const baseCm = typeof appState.baseHeightCm === "number" ? appState.baseHeightCm : (curGender === "Female" ? 168.3 : 180.0);
+        const hWrap = document.createElement("div");
+        hWrap.className = "slider-item";
+        const hHead = document.createElement("div");
+        hHead.className = "slider-head";
+        const hLbl = document.createElement("span");
+        hLbl.className = "slider-name";
+        hLbl.textContent = "Height (Uniform Scale)";
+        const hVal = document.createElement("span");
+        hVal.className = "slider-val";
+        const fmtHeight = (s) => `${(baseCm * s).toFixed(0)} cm (${s.toFixed(2)}×)`;
+        hVal.textContent = fmtHeight(curH);
+        hHead.appendChild(hLbl);
+        hHead.appendChild(hVal);
+        const hInp = document.createElement("input");
+        hInp.type = "range";
+        hInp.className = "murim-range";
+        hInp.min = "0.92";
+        hInp.max = "1.08";
+        hInp.step = "0.005";
+        hInp.value = String(curH);
+        updateSliderTrackBg(hInp);
+        let hTimer = null;
+        const applyHeight = (s, imm) => {
+          s = Math.max(0.92, Math.min(1.08, s));
+          appState.heightScale = s;
+          hInp.value = String(s);
+          hVal.textContent = fmtHeight(s);
+          updateSliderTrackBg(hInp);
+          if (hTimer) clearTimeout(hTimer);
+          const send = async () => {
+            const res = await callBridge("setheightscale", s);
+            if (res && res.ok) {
+              appState.heightScale = res.heightScale;
+              appState.heightCm = res.heightCm;
+              hVal.textContent = fmtHeight(res.heightScale);
+            }
+          };
+          if (imm) send();
+          else hTimer = setTimeout(send, 30);
+        };
+        hInp.oninput = () => applyHeight(parseFloat(hInp.value), false);
+        hInp.onchange = () => applyHeight(parseFloat(hInp.value), true);
+        hInp.ondblclick = () => applyHeight(1.0, true);
+        hWrap.appendChild(hHead);
+        hWrap.appendChild(hInp);
+        slSec.appendChild(hWrap);
+
         container.appendChild(slSec);
         container.appendChild(drawer);
 

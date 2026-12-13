@@ -244,12 +244,24 @@ FString UMurimLobbyUIBridge::GetFullStateJson()
 	}
 	Root->SetObjectField(TEXT("params"), ParamsObj);
 
-	// 3. 2-Stat Physique Snapshot
+	// 3. 2-Stat Physique Snapshot + Height Scale + Gender
 	const float CurFat = CO->ContainsParameter(TEXT("PhysiqueFat"))
 		? COI->GetFloatParameterSelectedOption(TEXT("PhysiqueFat")) : 0.0f;
 	const float CurMuscle = CO->ContainsParameter(TEXT("PhysiqueMuscle"))
 		? COI->GetFloatParameterSelectedOption(TEXT("PhysiqueMuscle")) : 0.0f;
 	Root->SetObjectField(TEXT("physique"), MurimWebUIInternal::BuildPhysiqueJson(CurFat, CurMuscle));
+
+	const bool bIsFemale = CO->GetName().Contains(TEXT("Female"), ESearchCase::IgnoreCase);
+	const float BaseHeightCm = bIsFemale ? 168.3f : 180.0f;
+	float HeightScale = 1.0f;
+	if (AActor* CharA = OwnerSubsystem->ResolveCharacterActor())
+	{
+		HeightScale = FMath::Clamp((float)CharA->GetActorScale3D().Z, 0.92f, 1.08f);
+	}
+	Root->SetStringField(TEXT("gender"), bIsFemale ? TEXT("Female") : TEXT("Male"));
+	Root->SetNumberField(TEXT("heightScale"), HeightScale);
+	Root->SetNumberField(TEXT("baseHeightCm"), BaseHeightCm);
+	Root->SetNumberField(TEXT("heightCm"), FMath::RoundToFloat(BaseHeightCm * HeightScale * 10.0f) / 10.0f);
 
 	// 4. Studio Status
 	TSharedPtr<FJsonObject> StudioObj;
@@ -481,6 +493,174 @@ FString UMurimLobbyUIBridge::SetPhysique(float PhysiqueFat, float PhysiqueMuscle
 	return MurimWebUIInternal::SerializeJsonObject(Res);
 }
 
+FString UMurimLobbyUIBridge::SetHeightScale(float HeightScale)
+{
+	TSharedRef<FJsonObject> Res = MakeShared<FJsonObject>();
+	AActor* CharA = OwnerSubsystem ? OwnerSubsystem->ResolveCharacterActor() : nullptr;
+	if (!CharA)
+	{
+		Res->SetBoolField(TEXT("ok"), false);
+		return MurimWebUIInternal::SerializeJsonObject(Res);
+	}
+
+	const float Clamped = FMath::Clamp(HeightScale, 0.92f, 1.08f);
+	CharA->SetActorScale3D(FVector(Clamped, Clamped, Clamped));
+	if (USkeletalMeshComponent* Body = OwnerSubsystem->ResolveBodyMeshComponent())
+	{
+		Body->ForceClothNextUpdateTeleportAndReset();
+	}
+
+	UCustomizableObjectInstance* COI = OwnerSubsystem->ResolveCOInstance();
+	const UCustomizableObject* CO = COI ? COI->GetCustomizableObject() : nullptr;
+	const bool bIsFemale = (CO && CO->GetName().Contains(TEXT("Female"), ESearchCase::IgnoreCase));
+	const float BaseCm = bIsFemale ? 168.3f : 180.0f;
+
+	Res->SetBoolField(TEXT("ok"), true);
+	Res->SetNumberField(TEXT("heightScale"), Clamped);
+	Res->SetNumberField(TEXT("baseHeightCm"), BaseCm);
+	Res->SetNumberField(TEXT("heightCm"), FMath::RoundToFloat(BaseCm * Clamped * 10.0f) / 10.0f);
+	return MurimWebUIInternal::SerializeJsonObject(Res);
+}
+
+FString UMurimLobbyUIBridge::SetGender(const FString& Gender)
+{
+	if (!OwnerSubsystem)
+	{
+		return TEXT("{\"ok\":false}");
+	}
+	UCustomizableSkeletalComponent* MutComp = OwnerSubsystem->ResolveCustomizableComponent();
+	if (!MutComp)
+	{
+		return TEXT("{\"ok\":false}");
+	}
+
+	const bool bWantFemale = Gender.Equals(TEXT("Female"), ESearchCase::IgnoreCase);
+	const TCHAR* TargetCOPath = bWantFemale
+		? TEXT("/Game/MurimSim/Mutable/CO_MurimFemale_CrimsonTest.CO_MurimFemale_CrimsonTest")
+		: TEXT("/Game/MurimSim/Mutable/CO_MurimMale_CrimsonTest.CO_MurimMale_CrimsonTest");
+
+	UCustomizableObject* TargetCO = LoadObject<UCustomizableObject>(nullptr, TargetCOPath);
+	if (!TargetCO)
+	{
+		return TEXT("{\"ok\":false,\"error\":\"target_co_missing\"}");
+	}
+	if (!TargetCO->IsCompiled())
+	{
+		FCompileParams SyncParams;
+		SyncParams.bSkipIfCompiled = true;
+		SyncParams.bSkipIfNotOutOfDate = true;
+		SyncParams.bAsync = false;
+		TargetCO->Compile(SyncParams);
+	}
+	if (!TargetCO->IsCompiled())
+	{
+		return TEXT("{\"ok\":false,\"error\":\"target_co_unavailable\"}");
+	}
+
+	// Preserve current physique, outfit slots & RGB dye settings across Male <-> Female swap
+	UCustomizableObjectInstance* OldCOI = MutComp->GetCustomizableObjectInstance();
+	const UCustomizableObject* OldCO = OldCOI ? OldCOI->GetCustomizableObject() : nullptr;
+	const FString PrevState = OldCOI ? OldCOI->GetCurrentState() : TEXT("Outfit");
+
+	UCustomizableObjectInstance* NewCOI = TargetCO->CreateInstance();
+	if (!NewCOI)
+	{
+		return TEXT("{\"ok\":false}");
+	}
+	FString TargetState = PrevState.IsEmpty() ? TEXT("Outfit") : PrevState;
+	bool bHasTargetState = false;
+	for (int32 i = 0; i < TargetCO->GetStateCount(); ++i)
+	{
+		if (TargetCO->GetStateName(i) == TargetState)
+		{
+			bHasTargetState = true;
+			break;
+		}
+	}
+	NewCOI->SetCurrentState(bHasTargetState ? TargetState : TEXT("Outfit"));
+
+	if (OldCOI && OldCO)
+	{
+		const float Fat = OldCO->ContainsParameter(TEXT("PhysiqueFat")) ? OldCOI->GetFloatParameterSelectedOption(TEXT("PhysiqueFat")) : 0.0f;
+		const float Mus = OldCO->ContainsParameter(TEXT("PhysiqueMuscle")) ? OldCOI->GetFloatParameterSelectedOption(TEXT("PhysiqueMuscle")) : 0.0f;
+		UMurimMutableTestLibrary::SetMurimPhysiqueOnInstance(NewCOI, Fat, Mus, false);
+
+		static const TCHAR* SharedEnums[] = { TEXT("Outfit_Head"), TEXT("Outfit_Torso"), TEXT("Outfit_Hands"), TEXT("Outfit_Legs"), TEXT("Outfit_Feet") };
+		for (const TCHAR* P : SharedEnums)
+		{
+			if (OldCO->ContainsParameter(P) && TargetCO->ContainsParameter(P))
+			{
+				const FString Val = OldCOI->GetEnumParameterSelectedOption(P);
+				if (!Val.IsEmpty())
+				{
+					NewCOI->SetEnumParameterSelectedOption(P, Val);
+				}
+			}
+		}
+		static const TCHAR* SharedColors[] = { TEXT("DyePrimaryRGB"), TEXT("DyeSecondaryRGB"), TEXT("DyeAccentRGB") };
+		for (const TCHAR* P : SharedColors)
+		{
+			if (OldCO->ContainsParameter(P) && TargetCO->ContainsParameter(P))
+			{
+				NewCOI->SetColorParameterSelectedOption(P, OldCOI->GetColorParameterSelectedOption(P));
+			}
+		}
+		if (OldCO->ContainsParameter(TEXT("DyeStrength")) && TargetCO->ContainsParameter(TEXT("DyeStrength")))
+		{
+			NewCOI->SetFloatParameterSelectedOption(TEXT("DyeStrength"), OldCOI->GetFloatParameterSelectedOption(TEXT("DyeStrength")));
+		}
+	}
+
+	if (AActor* CharA = OwnerSubsystem->ResolveCharacterActor())
+	{
+		TArray<UCustomizableSkeletalComponent*> AllMutComps;
+		CharA->GetComponents<UCustomizableSkeletalComponent>(AllMutComps);
+		for (UCustomizableSkeletalComponent* MC : AllMutComps)
+		{
+			if (MC)
+			{
+				MC->SetCustomizableObjectInstance(NewCOI);
+			}
+		}
+	}
+	else
+	{
+		MutComp->SetCustomizableObjectInstance(NewCOI);
+	}
+	NewCOI->UpdateSkeletalMeshAsync(true, true);
+	return GetFullStateJson();
+}
+
+FString UMurimLobbyUIBridge::ApplyDyePreset(float Strength, float R1, float G1, float B1, float R2, float G2, float B2, float R3, float G3, float B3)
+{
+	UCustomizableObjectInstance* COI = OwnerSubsystem ? OwnerSubsystem->ResolveCOInstance() : nullptr;
+	const UCustomizableObject* CO = COI ? COI->GetCustomizableObject() : nullptr;
+	if (!COI || !CO)
+	{
+		return TEXT("{\"ok\":false}");
+	}
+
+	const float ClampedStr = FMath::Clamp(Strength, 0.0f, 1.0f);
+	if (CO->ContainsParameter(TEXT("DyePrimaryRGB")))
+	{
+		COI->SetColorParameterSelectedOption(TEXT("DyePrimaryRGB"), MurimWebUIInternal::SRGBFloatsToLinear(R1, G1, B1, 1.0f));
+	}
+	if (CO->ContainsParameter(TEXT("DyeSecondaryRGB")))
+	{
+		COI->SetColorParameterSelectedOption(TEXT("DyeSecondaryRGB"), MurimWebUIInternal::SRGBFloatsToLinear(R2, G2, B2, 1.0f));
+	}
+	if (CO->ContainsParameter(TEXT("DyeAccentRGB")))
+	{
+		COI->SetColorParameterSelectedOption(TEXT("DyeAccentRGB"), MurimWebUIInternal::SRGBFloatsToLinear(R3, G3, B3, 1.0f));
+	}
+	if (CO->ContainsParameter(TEXT("DyeStrength")))
+	{
+		COI->SetFloatParameterSelectedOption(TEXT("DyeStrength"), ClampedStr);
+	}
+	COI->UpdateSkeletalMeshAsync(true, true);
+	return GetFullStateJson();
+}
+
 FString UMurimLobbyUIBridge::SetColorParam(const FString& ParamName, float R, float G, float B, float A)
 {
 	TSharedRef<FJsonObject> Res = MakeShared<FJsonObject>();
@@ -630,6 +810,10 @@ FString UMurimLobbyUIBridge::ResetStateParams(const FString& StateName)
 		}
 	}
 
+	if (StateName == TEXT("Body"))
+	{
+		SetHeightScale(1.0f);
+	}
 	COI->UpdateSkeletalMeshAsync(true, true);
 	return GetFullStateJson();
 }
@@ -676,6 +860,7 @@ FString UMurimLobbyUIBridge::ResetAllParams()
 		}
 	}
 
+	SetHeightScale(1.0f);
 	COI->UpdateSkeletalMeshAsync(true, true);
 	return GetFullStateJson();
 }
@@ -693,6 +878,8 @@ FString UMurimLobbyUIBridge::RandomizeState(const FString& StateName)
 	{
 		const float RandFat = FMath::FRandRange(-0.85f, 0.85f);
 		const float RandMus = FMath::FRandRange(0.0f, 1.0f);
+		const float RandScale = FMath::FRandRange(0.94f, 1.06f);
+		SetHeightScale(RandScale);
 		UMurimMutableTestLibrary::SetMurimPhysiqueOnInstance(COI, RandFat, RandMus, true);
 		return GetFullStateJson();
 	}
@@ -1460,6 +1647,19 @@ void UMurimLobbyWebUISubsystem::MountWebOverlay()
 
 	Viewport->AddViewportWidgetContent(RootOverlayWidget.ToSharedRef(), 50);
 	bOverlayMounted = true;
+
+	// Pre-warm Female CustomizableObject from DDC asynchronously so Male <-> Female lobby toggle is instant
+	if (UCustomizableObject* FemaleCO = LoadObject<UCustomizableObject>(nullptr, TEXT("/Game/MurimSim/Mutable/CO_MurimFemale_CrimsonTest.CO_MurimFemale_CrimsonTest")))
+	{
+		if (!FemaleCO->IsCompiled())
+		{
+			FCompileParams WarmParams;
+			WarmParams.bSkipIfCompiled = true;
+			WarmParams.bSkipIfNotOutOfDate = true;
+			WarmParams.bAsync = true;
+			FemaleCO->Compile(WarmParams);
+		}
+	}
 
 	// Ensure mouse cursor stays visible & GameAndUI input mode allows orbiting in center viewport
 	if (APlayerController* PC = World->GetFirstPlayerController())

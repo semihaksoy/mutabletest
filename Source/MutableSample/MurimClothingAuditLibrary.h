@@ -6,6 +6,8 @@
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "MurimClothingAuditLibrary.generated.h"
 
+class UAnimSequenceBase;
+class UCustomizableObject;
 class USkeletalMeshComponent;
 
 UENUM(BlueprintType)
@@ -530,4 +532,39 @@ public:
 		FRotator WindDirection = FRotator(0.0f, 0.0f, 0.0f),
 		float Strength = 3.0f,
 		float Speed = 2.5f);
+
+	/**
+	 * P2.1 / P2.3 QA Helper: Spawns a real independent Mutable NPC actor (ASkeletalMeshActor + UCustomizableSkeletalComponent
+	 * + UMurimClothSyncComponent) with its own UCustomizableObjectInstance, custom PhysiqueFat/Muscle & Dye color.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "MurimQA")
+	static AActor* SpawnMutableTestNpc(
+		UObject* WorldContextObject,
+		UCustomizableObject* CustomizableObject,
+		FVector Location,
+		FRotator Rotation,
+		float PhysiqueFat = 0.0f,
+		float PhysiqueMuscle = 0.0f,
+		FLinearColor DyePrimary = FLinearColor(1.0f, 1.0f, 1.0f, 1.0f),
+		float DyeStrength = 0.0f,
+		UAnimSequenceBase* OptionalAnim = nullptr);
+
+	/** Destroys all temporary Mutable NPC actors spawned by SpawnMutableTestNpc. */
+	UFUNCTION(BlueprintCallable, Category = "MurimQA")
+	static int32 DestroyMutableTestNpcs(UObject* WorldContextObject);
+
+	/**
+	 * P2.2 QA Helper: Measures exact 3D component-space neck seam gap (mm) between HeadSkin and BodySkin
+	 * boundary rings around neck_01 (under any active Face Morph + HeadTurn animation).
+	 */
+	UFUNCTION(BlueprintCallable, Category = "MurimQA")
+	static FString MeasureNeckSeamGapMmJson(USkeletalMeshComponent* SkelComp);
+
+	/** P2.3 QA Helper: Starts per-frame GameThread delta-time profiling for multi-NPC spawn hitch measurement. */
+	UFUNCTION(BlueprintCallable, Category = "MurimQA")
+	static bool StartFrameHitchProfiler();
+
+	/** P2.3 QA Helper: Stops frame hitch profiler and returns JSON (frames, mean_ms, p95_ms, max_frame_ms, hitch_gt33ms, hitch_gt50ms). */
+	UFUNCTION(BlueprintCallable, Category = "MurimQA")
+	static FString StopFrameHitchProfilerJson();
 };

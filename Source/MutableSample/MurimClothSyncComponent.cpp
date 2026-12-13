@@ -7,11 +7,50 @@
 #include "Engine/SkeletalMesh.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "HAL/PlatformTime.h"
 #include "Kismet/GameplayStatics.h"
 #include "MuCO/CustomizableObjectInstance.h"
 #include "MuCO/CustomizableSkeletalComponent.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogMurimClothSync, Log, All);
+
+namespace
+{
+	// P2.3 Staggered Multi-NPC Cloth Sync Frame Budget:
+	// Prevents simultaneous 3-5 NPC spawns from invoking multiple FlushRenderingCommands() on the same frame!
+	static TAutoConsoleVariable<int32> CVarMurimClothMaxSyncsPerFrame(
+		TEXT("murim.ClothMaxSyncsPerFrame"),
+		1,
+		TEXT("Max simultaneous NPC SyncClothToReshapedMutableMesh calls per GameThread frame (1 = smooth staggered default, 0 = unlimited)."),
+		ECVF_Default);
+
+	static uint64 GLastClothSyncFrameNumber = MAX_uint64;
+	static int32 GClothSyncsThisFrame = 0;
+
+	static bool TryConsumeFrameSyncSlot(bool bForce)
+	{
+		if (bForce)
+		{
+			return true;
+		}
+		const int32 MaxPerFrame = CVarMurimClothMaxSyncsPerFrame.GetValueOnGameThread();
+		if (MaxPerFrame <= 0)
+		{
+			return true;
+		}
+		if (GLastClothSyncFrameNumber != GFrameCounter)
+		{
+			GLastClothSyncFrameNumber = GFrameCounter;
+			GClothSyncsThisFrame = 0;
+		}
+		if (GClothSyncsThisFrame >= MaxPerFrame)
+		{
+			return false;
+		}
+		++GClothSyncsThisFrame;
+		return true;
+	}
+}
 
 UMurimClothSyncComponent::UMurimClothSyncComponent()
 {
@@ -163,19 +202,32 @@ bool UMurimClothSyncComponent::SyncIfNeeded(bool bForce)
 		&& LastSyncedColliderMode == ColliderMode
 		&& LastSyncedConfigHash == ConfigHash)
 	{
+		bPendingDeferredSync = false;
 		return false;
 	}
 
-	if (UMurimMutableTestLibrary::SyncClothToReshapedMutableMesh(BodyComp))
+	if (!TryConsumeFrameSyncSlot(bForce))
+	{
+		bPendingDeferredSync = true;
+		return false;
+	}
+
+	const double StartSec = FPlatformTime::Seconds();
+	const bool bSynced = UMurimMutableTestLibrary::SyncClothToReshapedMutableMesh(BodyComp);
+	const float ElapsedMs = (float)((FPlatformTime::Seconds() - StartSec) * 1000.0);
+	if (bSynced)
 	{
 		BodyComp->ForceClothNextUpdateTeleportAndReset();
 		LastSyncedMesh = CurMesh;
 		LastSyncedProxyMode = ProxyMode;
 		LastSyncedColliderMode = ColliderMode;
 		LastSyncedConfigHash = ConfigHash;
+		LastSyncDurationMs = ElapsedMs;
+		bPendingDeferredSync = false;
 		++SyncCount;
 		return true;
 	}
+	bPendingDeferredSync = false;
 	return false;
 }
 
@@ -207,9 +259,9 @@ void UMurimClothSyncComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 		return;
 	}
 
-	// Ensure newly generated transient mesh gets synced even if UpdatedDelegate fired before BeginPlay
+	// Ensure newly generated transient mesh (or deferred staggered frame slot) gets synced cleanly
 	USkeletalMesh* CurMesh = BodyComp->GetSkeletalMeshAsset();
-	if (CurMesh && LastSyncedMesh.Get() != CurMesh && !CurMesh->GetMeshClothingAssets().IsEmpty())
+	if (CurMesh && (bPendingDeferredSync || LastSyncedMesh.Get() != CurMesh) && !CurMesh->GetMeshClothingAssets().IsEmpty())
 	{
 		SyncIfNeeded(false);
 	}
