@@ -1011,6 +1011,15 @@ UCustomizableObject* UMurimMutableTestLibrary::BuildAndCompileMurimCrimsonCO(
 	const TArray<TPair<FString, float>> HairFloats = {
 		{ TEXT("SaltPepper_Mix"), 0.0f },
 	};
+	// P1.4 Universal 3-Channel RGB Outfit Dye / TintMask parameters (R=Primary, G=Secondary, B=Accent; DyeStrength=0 -> no-op!)
+	const TArray<TPair<FString, FLinearColor>> OutfitDyeColors = {
+		{ TEXT("DyePrimaryRGB"),   FLinearColor(1.0f, 1.0f, 1.0f, 1.0f) },
+		{ TEXT("DyeSecondaryRGB"), FLinearColor(1.0f, 1.0f, 1.0f, 1.0f) },
+		{ TEXT("DyeAccentRGB"),    FLinearColor(1.0f, 1.0f, 1.0f, 1.0f) },
+	};
+	const TArray<TPair<FString, float>> OutfitDyeFloats = {
+		{ TEXT("DyeStrength"), 0.0f },
+	};
 
 	auto WireSectionMaterialParams = [&](UEdGraphNode* SecNode, UMaterialInterface* Mat)
 	{
@@ -1085,6 +1094,12 @@ UCustomizableObject* UMurimMutableTestLibrary::BuildAndCompileMurimCrimsonCO(
 		{
 			LinkColors(HairColors);
 			LinkFloats(HairFloats);
+		}
+		if (!bIsBodySkin && !bIsHeadSkin && !bIsEye && !bIsHair)
+		{
+			// Auto-wire 3-channel RGB Outfit Dye / TintMask pins on any modular outfit material that exposes them
+			LinkColors(OutfitDyeColors);
+			LinkFloats(OutfitDyeFloats);
 		}
 	};
 
@@ -2001,6 +2016,210 @@ namespace
 		TEXT("Target vertex count for the Chaos Cloth QEM proxy simulation mesh (clamped 150..2500). Default 700 (~3.4cm edges, minimal sagitta, ~2-3ms)."),
 		ECVF_Default);
 
+	static TAutoConsoleVariable<int32> CVarMurimClothFabricPreset(
+		TEXT("murim.ClothFabricPreset"),
+		-1,
+		TEXT("-1 = Auto from asset/material name (default LinenRobe), 0 = LinenRobe, 1 = Silk, 2 = HeavyLeather."),
+		ECVF_Default);
+
+	static TAutoConsoleVariable<int32> CVarMurimClothGarmentType(
+		TEXT("murim.ClothGarmentType"),
+		-1,
+		TEXT("-1 = Auto from asset/material name (default Skirt), 0 = Skirt, 1 = Cloak, 2 = WideSleeves, 3 = FullCircleHanfu."),
+		ECVF_Default);
+
+	static TAutoConsoleVariable<int32> CVarMurimClothSelfCollision(
+		TEXT("murim.ClothSelfCollision"),
+		-1,
+		TEXT("-1 = Auto (ON for FullCircleHanfu, OFF for single-panel Skirt/Cloak/Sleeves), 0 = Force OFF, 1 = Force ON."),
+		ECVF_Default);
+
+	static TAutoConsoleVariable<float> CVarMurimClothWindScale(
+		TEXT("murim.ClothWindScale"),
+		1.0f,
+		TEXT("Aerodynamic wind coupling multiplier for open-world WindDirectionalSource (scales Drag/Lift, clamped 0.1..4.0)."),
+		ECVF_Default);
+
+	struct FMurimClothPresetValues
+	{
+		float Density = 0.36f;
+		float EdgeStiffness = 0.92f;
+		float AreaStiffness = 0.32f;
+		float BendingStiffness = 0.025f;
+		float TetherStiffness = 0.75f;
+		float TetherScale = 1.04f;
+		float Damping = 0.01f;
+		float LocalDampingProxy = 0.025f;
+		float LocalDampingFull = 0.015f;
+		float Drag = 0.03f;
+		float Lift = 0.015f;
+		float GravityScale = 1.0f;
+		float Friction = 0.04f;
+		float LinearVelScale = 0.62f;
+		float AngularVelScale = 0.45f;
+		float FictitiousAngularScale = 0.70f;
+		const TCHAR* Name = TEXT("LinenRobe");
+	};
+
+	static FMurimClothPresetValues GetFabricPresetValues(EMurimClothFabricPreset Preset)
+	{
+		FMurimClothPresetValues V;
+		switch (Preset)
+		{
+		case EMurimClothFabricPreset::Silk:
+			V.Density = 0.16f;
+			V.EdgeStiffness = 0.88f;
+			V.AreaStiffness = 0.22f;
+			V.BendingStiffness = 0.006f;
+			V.TetherStiffness = 0.70f;
+			V.TetherScale = 1.05f;
+			V.Damping = 0.008f;
+			V.LocalDampingProxy = 0.018f;
+			V.LocalDampingFull = 0.012f;
+			V.Drag = 0.065f;
+			V.Lift = 0.045f;
+			V.GravityScale = 0.95f;
+			V.Friction = 0.02f;
+			V.LinearVelScale = 0.72f;
+			V.AngularVelScale = 0.55f;
+			V.FictitiousAngularScale = 0.80f;
+			V.Name = TEXT("Silk");
+			break;
+		case EMurimClothFabricPreset::HeavyLeather:
+			V.Density = 0.85f;
+			V.EdgeStiffness = 0.96f;
+			V.AreaStiffness = 0.60f;
+			V.BendingStiffness = 0.180f;
+			V.TetherStiffness = 0.88f;
+			V.TetherScale = 1.02f;
+			V.Damping = 0.022f;
+			V.LocalDampingProxy = 0.045f;
+			V.LocalDampingFull = 0.030f;
+			V.Drag = 0.018f;
+			V.Lift = 0.006f;
+			V.GravityScale = 1.10f;
+			V.Friction = 0.12f;
+			V.LinearVelScale = 0.52f;
+			V.AngularVelScale = 0.35f;
+			V.FictitiousAngularScale = 0.55f;
+			V.Name = TEXT("HeavyLeather");
+			break;
+		case EMurimClothFabricPreset::LinenRobe:
+		default:
+			V.Name = TEXT("LinenRobe");
+			break;
+		}
+		return V;
+	}
+
+	static EMurimClothFabricPreset ResolveFabricPreset(const FString& AssetAndMatName)
+	{
+		const int32 CVarVal = CVarMurimClothFabricPreset.GetValueOnGameThread();
+		if (CVarVal >= 0 && CVarVal <= 2)
+		{
+			return static_cast<EMurimClothFabricPreset>(CVarVal);
+		}
+		if (AssetAndMatName.Contains(TEXT("Silk"), ESearchCase::IgnoreCase))
+		{
+			return EMurimClothFabricPreset::Silk;
+		}
+		if (AssetAndMatName.Contains(TEXT("Leather"), ESearchCase::IgnoreCase) || AssetAndMatName.Contains(TEXT("Lamellar"), ESearchCase::IgnoreCase))
+		{
+			return EMurimClothFabricPreset::HeavyLeather;
+		}
+		return EMurimClothFabricPreset::LinenRobe;
+	}
+
+	static EMurimClothGarmentType ResolveGarmentType(const FString& AssetAndMatName)
+	{
+		const int32 CVarVal = CVarMurimClothGarmentType.GetValueOnGameThread();
+		if (CVarVal >= 0 && CVarVal <= 3)
+		{
+			return static_cast<EMurimClothGarmentType>(CVarVal);
+		}
+		if (AssetAndMatName.Contains(TEXT("Cloak"), ESearchCase::IgnoreCase) || AssetAndMatName.Contains(TEXT("Cape"), ESearchCase::IgnoreCase) || AssetAndMatName.Contains(TEXT("Mantle"), ESearchCase::IgnoreCase))
+		{
+			return EMurimClothGarmentType::Cloak;
+		}
+		if (AssetAndMatName.Contains(TEXT("WideSleeve"), ESearchCase::IgnoreCase) || AssetAndMatName.Contains(TEXT("Sleeve"), ESearchCase::IgnoreCase))
+		{
+			return EMurimClothGarmentType::WideSleeves;
+		}
+		if (AssetAndMatName.Contains(TEXT("Hanfu"), ESearchCase::IgnoreCase) || AssetAndMatName.Contains(TEXT("FullCircle"), ESearchCase::IgnoreCase))
+		{
+			return EMurimClothGarmentType::FullCircleHanfu;
+		}
+		return EMurimClothGarmentType::Skirt;
+	}
+
+	static const TCHAR* GarmentTypeToString(EMurimClothGarmentType Type)
+	{
+		switch (Type)
+		{
+		case EMurimClothGarmentType::Cloak: return TEXT("Cloak");
+		case EMurimClothGarmentType::WideSleeves: return TEXT("WideSleeves");
+		case EMurimClothGarmentType::FullCircleHanfu: return TEXT("FullCircleHanfu");
+		default: return TEXT("Skirt");
+		}
+	}
+
+	static void ApplyFabricPresetToChaosConfig(
+		UChaosClothConfig* ChaosCfg,
+		EMurimClothFabricPreset Preset,
+		bool bUseProxySimMesh,
+		float CollisionThicknessCm,
+		bool bUseCCD,
+		bool bEnableSelfCollision,
+		float WindScale)
+	{
+		if (!ChaosCfg)
+		{
+			return;
+		}
+		const FMurimClothPresetValues P = GetFabricPresetValues(Preset);
+		const float ClampedWind = FMath::Clamp(WindScale, 0.1f, 4.0f);
+		ChaosCfg->MassMode = EClothMassMode::Density;
+		ChaosCfg->Density = P.Density;
+		ChaosCfg->CollisionThickness = CollisionThicknessCm;
+		ChaosCfg->FrictionCoefficient = P.Friction;
+		ChaosCfg->bUseCCD = bUseCCD;
+		ChaosCfg->bUseSelfCollisions = bEnableSelfCollision;
+		if (bEnableSelfCollision)
+		{
+			// Calibrated to 700v QEM proxy (~3.4cm median edge) so adjacent proxy triangles never self-lock
+			ChaosCfg->SelfCollisionThickness = bUseProxySimMesh ? 1.15f : 0.75f;
+			ChaosCfg->SelfCollisionFriction = 0.08f;
+		}
+		ChaosCfg->bUseLegacyBackstop = false;
+		ChaosCfg->bUsePointBasedWindModel = false; // Aerodynamic surface-area wind for open-world WindDirectionalSource!
+		ChaosCfg->EdgeStiffnessWeighted = FChaosClothWeightedValue{ P.EdgeStiffness, P.EdgeStiffness };
+		ChaosCfg->AreaStiffnessWeighted = FChaosClothWeightedValue{ P.AreaStiffness, P.AreaStiffness };
+		ChaosCfg->BendingStiffnessWeighted = FChaosClothWeightedValue{ P.BendingStiffness, P.BendingStiffness };
+		ChaosCfg->TetherStiffness = FChaosClothWeightedValue{ P.TetherStiffness, P.TetherStiffness };
+		ChaosCfg->TetherScale = FChaosClothWeightedValue{ P.TetherScale, P.TetherScale };
+		ChaosCfg->bUseGeodesicDistance = true;
+		// CRITICAL: AnimDriveDamping MUST have Low=0.0 + painted upper-hip weight map!
+		ChaosCfg->AnimDriveStiffness = FChaosClothWeightedValue{ 0.0f, 0.08f };
+		ChaosCfg->AnimDriveDamping = FChaosClothWeightedValue{ 0.0f, 0.04f };
+		ChaosCfg->DampingCoefficient = P.Damping;
+		ChaosCfg->LocalDampingCoefficient = bUseProxySimMesh ? P.LocalDampingProxy : P.LocalDampingFull;
+		ChaosCfg->Drag = FChaosClothWeightedValue{ P.Drag * ClampedWind, P.Drag * ClampedWind };
+		ChaosCfg->Lift = FChaosClothWeightedValue{ P.Lift * ClampedWind, P.Lift * ClampedWind };
+		ChaosCfg->GravityScale = P.GravityScale;
+		ChaosCfg->LinearVelocityScale = FVector(P.LinearVelScale, P.LinearVelScale, P.LinearVelScale);
+		ChaosCfg->AngularVelocityScale = P.AngularVelScale;
+		ChaosCfg->FictitiousAngularScale = P.FictitiousAngularScale;
+		// Velocity & acceleration clamps prevent supersonic cloth explosions on sudden combat spins/ragdoll/teleports!
+		ChaosCfg->bEnableLinearVelocityClamping = true;
+		ChaosCfg->MaxLinearVelocity = FVector3f(650.f, 650.f, 650.f);
+		ChaosCfg->bEnableLinearAccelerationClamping = true;
+		ChaosCfg->MaxLinearAcceleration = FVector3f(20000.f, 20000.f, 20000.f);
+		ChaosCfg->bEnableAngularVelocityClamping = true;
+		ChaosCfg->MaxAngularVelocity = 180.f;
+		ChaosCfg->bEnableAngularAccelerationClamping = true;
+		ChaosCfg->MaxAngularAcceleration = 6000.f;
+	}
+
 	// Cached per-ClothAsset runtime PhysicsAsset & BackstopRadius values so UI toggles can disable/restore cleanly
 	static TMap<TWeakObjectPtr<UClothingAssetCommon>, TWeakObjectPtr<UPhysicsAsset>> GCachedClothPhysicsAssets;
 	static TMap<TWeakObjectPtr<UClothingAssetCommon>, TArray<float>> GCachedClothBackstopRadii;
@@ -2229,6 +2448,48 @@ bool UMurimMutableTestLibrary::SetupSkirtChaosCloth(
 		TEXT("SetupSkirtChaosCloth: '%s' on %s LOD0 Sec%d -> created & painted, pinned=%d, dynamic=%d, pinZ=%.1fcm, maxSwing=%.1fcm"),
 		*ClothAsset->GetName(), *SkeletalMesh->GetName(), SectionIndex, NumPinned, NumDynamic, PinAboveZCm, MaxSwingCm);
 
+	return true;
+}
+
+bool UMurimMutableTestLibrary::SetupGarmentChaosCloth(
+	USkeletalMesh* SkeletalMesh,
+	int32 SectionIndex,
+	const FString& AssetName,
+	UPhysicsAsset* OptionalCollisionPhysicsAsset,
+	EMurimClothGarmentType GarmentType,
+	EMurimClothFabricPreset FabricPreset,
+	float PinAboveZCm,
+	float FullSwingZCm,
+	float MaxSwingCm,
+	float CollisionThicknessCm)
+{
+	if (!SetupSkirtChaosCloth(SkeletalMesh, SectionIndex, AssetName, OptionalCollisionPhysicsAsset, PinAboveZCm, FullSwingZCm, MaxSwingCm, CollisionThicknessCm))
+	{
+		return false;
+	}
+	for (UClothingAssetBase* BaseAsset : SkeletalMesh->GetMeshClothingAssets())
+	{
+		if (UClothingAssetCommon* ClothAsset = Cast<UClothingAssetCommon>(BaseAsset))
+		{
+			if (ClothAsset->GetName() == AssetName || ClothAsset->GetName().StartsWith(AssetName))
+			{
+				const bool bSelfCol = (GarmentType == EMurimClothGarmentType::FullCircleHanfu);
+				ApplyFabricPresetToChaosConfig(
+					ClothAsset->GetClothConfig<UChaosClothConfig>(),
+					FabricPreset,
+					/*bUseProxySimMesh=*/true,
+					CollisionThicknessCm,
+					/*bUseCCD=*/true,
+					bSelfCol,
+					1.0f);
+				SkeletalMesh->MarkPackageDirty();
+				UE_LOG(LogMurimMutableTest, Display,
+					TEXT("SetupGarmentChaosCloth: '%s' configured as Garment=%s Preset=%s SelfCol=%d"),
+					*ClothAsset->GetName(), GarmentTypeToString(GarmentType), GetFabricPresetValues(FabricPreset).Name, bSelfCol ? 1 : 0);
+				break;
+			}
+		}
+	}
 	return true;
 }
 #endif
@@ -3190,6 +3451,161 @@ namespace MurimClothCapsuleSolver
 		PA->UpdateBodySetupIndexMap();
 		PA->UpdateBoundsBodiesArray();
 		return PA;
+	}
+
+	/**
+	 * P1.3 Multi-Garment Capsule Builder:
+	 * Appends bone-measured anatomical upper-body/shoulder capsules for `Cloak` (`spine_03`, `spine_05`,
+	 * `upperarm_l`, `upperarm_r`) OR forearm/upperarm capsules for `WideSleeves` (`upperarm_l/r`, `lowerarm_l/r`)
+	 * directly from the live reshaped LOD0 SkeletalMesh (100% Male/Female & Lean..Bulky morph adaptive!).
+	 */
+	static void AppendMultiGarmentCapsules(
+		USkeletalMesh* SkelMesh,
+		UPhysicsAsset* TargetPA,
+		EMurimClothGarmentType GarmentType,
+		float CollisionThicknessCm,
+		FString& InOutDiagSummary)
+	{
+		if (!SkelMesh || !TargetPA || (GarmentType != EMurimClothGarmentType::Cloak && GarmentType != EMurimClothGarmentType::WideSleeves))
+		{
+			return;
+		}
+		const FSkeletalMeshRenderData* RenderData = SkelMesh->GetResourceForRendering();
+		if (!RenderData || RenderData->LODRenderData.IsEmpty())
+		{
+			return;
+		}
+		const FSkeletalMeshLODRenderData& LOD0 = RenderData->LODRenderData[0];
+		const FPositionVertexBuffer& PosVB = LOD0.StaticVertexBuffers.PositionVertexBuffer;
+		const uint32 TotalVerts = PosVB.GetNumVertices();
+		if (TotalVerts == 0)
+		{
+			return;
+		}
+
+		const FReferenceSkeleton& RefSkel = SkelMesh->GetRefSkeleton();
+		const int32 NumBones = RefSkel.GetNum();
+		const TArray<FTransform>& LocalPose = RefSkel.GetRefBonePose();
+		TArray<FTransform> RefCompTM;
+		RefCompTM.SetNum(NumBones);
+		for (int32 b = 0; b < NumBones; ++b)
+		{
+			const int32 P = RefSkel.GetParentIndex(b);
+			RefCompTM[b] = (P == INDEX_NONE) ? LocalPose[b] : (LocalPose[b] * RefCompTM[P]);
+		}
+
+		// Collect non-cloth upper-body & arm mesh vertices (BodySkin + TorsoRigid + Gloves)
+		TArray<FVector> UpperVerts;
+		UpperVerts.Reserve(TotalVerts / 2);
+		for (const FSkelMeshRenderSection& Sec : LOD0.RenderSections)
+		{
+			if (Sec.HasClothingData())
+			{
+				continue;
+			}
+			for (uint32 LocalIdx = 0; LocalIdx < Sec.NumVertices; ++LocalIdx)
+			{
+				const uint32 GIdx = Sec.BaseVertexIndex + LocalIdx;
+				if (GIdx < TotalVerts)
+				{
+					UpperVerts.Add((FVector)PosVB.VertexPosition(GIdx));
+				}
+			}
+		}
+
+		auto GetOrAddBody = [&](const FName& BoneName) -> USkeletalBodySetup*
+		{
+			for (USkeletalBodySetup* BS : TargetPA->SkeletalBodySetups)
+			{
+				if (BS && BS->BoneName == BoneName)
+				{
+					return BS;
+				}
+			}
+			USkeletalBodySetup* NewBS = NewObject<USkeletalBodySetup>(TargetPA);
+			NewBS->BoneName = BoneName;
+			NewBS->CollisionReponse = EBodyCollisionResponse::BodyCollision_Enabled;
+			TargetPA->SkeletalBodySetups.Add(NewBS);
+			return NewBS;
+		};
+
+		auto AddMeasuredBoneCapsule = [&](const FName& BoneName, const FName& ChildName, float MinR, float MaxR, float MaxSearchR, float Pct, const TCHAR* Tag)
+		{
+			const int32 BIdx = RefSkel.FindBoneIndex(BoneName);
+			const int32 CIdx = RefSkel.FindBoneIndex(ChildName);
+			if (BIdx == INDEX_NONE || CIdx == INDEX_NONE)
+			{
+				return;
+			}
+			const FVector A = RefCompTM[BIdx].GetLocation();
+			const FVector B = RefCompTM[CIdx].GetLocation();
+			const FVector AB = B - A;
+			const double Len = AB.Size();
+			if (Len < 4.0)
+			{
+				return;
+			}
+			const FVector Dir = AB / Len;
+			TArray<float> TopRads, BotRads;
+			for (const FVector& P : UpperVerts)
+			{
+				const double T = FVector::DotProduct(P - A, Dir) / Len;
+				if (T < 0.05 || T > 0.95)
+				{
+					continue;
+				}
+				const FVector Proj = A + Dir * (T * Len);
+				const float R = (float)FVector::Dist(P, Proj);
+				if (R > MaxSearchR)
+				{
+					continue;
+				}
+				if (T <= 0.50) { TopRads.Add(R); }
+				else           { BotRads.Add(R); }
+			}
+			const float R0 = TopRads.Num() >= 10
+				? FMath::Clamp(ComputePercentile(TopRads, Pct) - CollisionThicknessCm * 0.45f, MinR, MaxR)
+				: (MinR + MaxR) * 0.5f;
+			const float R1 = BotRads.Num() >= 10
+				? FMath::Clamp(ComputePercentile(BotRads, Pct) - CollisionThicknessCm * 0.45f, MinR, MaxR)
+				: (MinR + MaxR) * 0.5f;
+
+			const FTransform InvB = RefCompTM[BIdx].Inverse();
+			const FVector LocA = InvB.TransformPosition(A + Dir * (Len * 0.08));
+			const FVector LocB = InvB.TransformPosition(B - Dir * (Len * 0.08));
+			const FVector LocVec = LocA - LocB;
+			const double LocLen = LocVec.Size();
+			const FVector LocUp = (LocLen > 1e-4) ? (LocVec / LocLen) : FVector::UpVector;
+
+			FKTaperedCapsuleElem Elem;
+			Elem.Center = (LocA + LocB) * 0.5;
+			Elem.Rotation = FQuat::FindBetweenNormals(FVector::UpVector, LocUp).Rotator();
+			Elem.Radius0 = R0;
+			Elem.Radius1 = R1;
+			Elem.Length = FMath::Max(2.0f, (float)LocLen);
+			GetOrAddBody(BoneName)->AggGeom.TaperedCapsuleElems.Add(Elem);
+			InOutDiagSummary += FString::Printf(TEXT("%s=%.2f->%.2f "), Tag, R0, R1);
+		};
+
+		if (GarmentType == EMurimClothGarmentType::Cloak)
+		{
+			// Upper-back & ribcage torso colliders + shoulder/upper-arm colliders
+			AddMeasuredBoneCapsule(FName(TEXT("spine_03")), FName(TEXT("spine_05")), 11.5f, 22.0f, 26.0f, 0.90f, TEXT("Sp3"));
+			AddMeasuredBoneCapsule(FName(TEXT("spine_05")), FName(TEXT("neck_01")), 10.5f, 21.0f, 26.0f, 0.88f, TEXT("Sp5"));
+			AddMeasuredBoneCapsule(FName(TEXT("upperarm_l")), FName(TEXT("lowerarm_l")), 4.2f, 9.2f, 13.0f, 0.92f, TEXT("UaL"));
+			AddMeasuredBoneCapsule(FName(TEXT("upperarm_r")), FName(TEXT("lowerarm_r")), 4.2f, 9.2f, 13.0f, 0.92f, TEXT("UaR"));
+		}
+		else if (GarmentType == EMurimClothGarmentType::WideSleeves)
+		{
+			// Upper-arm & elbow-to-wrist forearm capsules (clears bracers/hands without clipping wide silk sleeves)
+			AddMeasuredBoneCapsule(FName(TEXT("upperarm_l")), FName(TEXT("lowerarm_l")), 4.2f, 9.2f, 13.0f, 0.94f, TEXT("UaL"));
+			AddMeasuredBoneCapsule(FName(TEXT("upperarm_r")), FName(TEXT("lowerarm_r")), 4.2f, 9.2f, 13.0f, 0.94f, TEXT("UaR"));
+			AddMeasuredBoneCapsule(FName(TEXT("lowerarm_l")), FName(TEXT("hand_l")), 3.4f, 7.6f, 11.5f, 0.95f, TEXT("LaL"));
+			AddMeasuredBoneCapsule(FName(TEXT("lowerarm_r")), FName(TEXT("hand_r")), 3.4f, 7.6f, 11.5f, 0.95f, TEXT("LaR"));
+		}
+
+		TargetPA->UpdateBodySetupIndexMap();
+		TargetPA->UpdateBoundsBodiesArray();
 	}
 
 	/**
@@ -4638,8 +5054,21 @@ bool UMurimMutableTestLibrary::SyncClothToReshapedMutableMesh(USkeletalMeshCompo
 		}
 		OrientSkirtSimNormalsOutward(PhysMesh);
 
-		// Tune Chaos Cloth solver & CollisionThickness for fluid, inextensible woven Wuxia silk-linen
-		// (Adds chordal-sagitta cushion when simulating on the simplified ~700v proxy mesh!)
+		// Resolve P1.3 GarmentType (Skirt/Cloak/WideSleeves/FullCircleHanfu), FabricPreset (LinenRobe/Silk/HeavyLeather),
+		// WindScale, and SelfCollision from CVars or asset/material naming conventions!
+		FString SectionMatName;
+		if (SkelMesh->GetMaterials().IsValidIndex(Sec.MaterialIndex) && SkelMesh->GetMaterials()[Sec.MaterialIndex].MaterialInterface)
+		{
+			SectionMatName = SkelMesh->GetMaterials()[Sec.MaterialIndex].MaterialInterface->GetName();
+		}
+		const FString AssetAndMatName = ClothAsset->GetName() + TEXT("_") + SectionMatName;
+		const EMurimClothGarmentType GarmentType = ResolveGarmentType(AssetAndMatName);
+		const EMurimClothFabricPreset FabricPreset = ResolveFabricPreset(AssetAndMatName);
+		const int32 SelfColCVar = CVarMurimClothSelfCollision.GetValueOnGameThread();
+		const bool bEnableSelfCollision = (SelfColCVar >= 0) ? (SelfColCVar != 0) : (GarmentType == EMurimClothGarmentType::FullCircleHanfu);
+		const float EffWindScale = CVarMurimClothWindScale.GetValueOnGameThread();
+
+		// Tune Chaos Cloth solver, fabric preset, wind & optional QEM self-collision
 		const bool bUseSkinnedMeshMode = (CVarMurimClothUseSkinnedMeshCollider.GetValueOnGameThread() != 0);
 		float EffCollisionThicknessCm = bUseSkinnedMeshMode
 			? (bUseProxySimMesh ? 1.65f : 1.45f)
@@ -4654,42 +5083,14 @@ bool UMurimMutableTestLibrary::SyncClothToReshapedMutableMesh(USkeletalMeshCompo
 			SharedCfg->IterationCount = EffIterations;
 			SharedCfg->MaxIterationCount = EffMaxIterations;
 		}
-		if (UChaosClothConfig* ChaosCfg = ClothAsset->GetClothConfig<UChaosClothConfig>())
-		{
-			ChaosCfg->MassMode = EClothMassMode::Density;
-			ChaosCfg->Density = 0.36f;
-			ChaosCfg->CollisionThickness = EffCollisionThicknessCm;
-			ChaosCfg->FrictionCoefficient = 0.04f;
-			ChaosCfg->bUseCCD = bEffUseCCD;
-			ChaosCfg->EdgeStiffnessWeighted = FChaosClothWeightedValue{ 0.92f, 0.92f };
-			ChaosCfg->AreaStiffnessWeighted = FChaosClothWeightedValue{ 0.32f, 0.32f };
-			ChaosCfg->BendingStiffnessWeighted = FChaosClothWeightedValue{ 0.025f, 0.025f };
-			ChaosCfg->TetherStiffness = FChaosClothWeightedValue{ 0.75f, 0.75f };
-			ChaosCfg->TetherScale = FChaosClothWeightedValue{ 1.04f, 1.04f };
-			// CRITICAL: AnimDriveDamping MUST have Low=0.0 + painted upper-hip weight map!
-			// A non-zero unmasked Low applies per-substep velocity braking across the ENTIRE free hem (slow-motion bug!).
-			ChaosCfg->AnimDriveStiffness = FChaosClothWeightedValue{ 0.0f, 0.08f };
-			ChaosCfg->AnimDriveDamping = FChaosClothWeightedValue{ 0.0f, 0.04f };
-			// Authentic real-world woven fabric fall & recovery (Epic-standard Damping=0.01, Local=0.02, Drag=0.03,
-			// Density=0.36, pure Earth Gravity=1.0 -> crisp ~0.35-0.55s recovery with ZERO underwater slow-motion!).
-			ChaosCfg->DampingCoefficient = 0.01f;
-			ChaosCfg->LocalDampingCoefficient = bUseProxySimMesh ? 0.025f : 0.015f;
-			ChaosCfg->Drag = FChaosClothWeightedValue{ 0.03f, 0.03f };
-			ChaosCfg->Lift = FChaosClothWeightedValue{ 0.015f, 0.015f };
-			ChaosCfg->GravityScale = 1.0f;
-			ChaosCfg->LinearVelocityScale = FVector(0.62, 0.62, 0.62);
-			ChaosCfg->AngularVelocityScale = 0.45f;
-			ChaosCfg->FictitiousAngularScale = 0.70f;
-			// Native UE 5.9 velocity & acceleration clamps prevent supersonic cloth explosions on sudden combat spins/teleports!
-			ChaosCfg->bEnableLinearVelocityClamping = true;
-			ChaosCfg->MaxLinearVelocity = FVector3f(650.f, 650.f, 650.f);
-			ChaosCfg->bEnableLinearAccelerationClamping = true;
-			ChaosCfg->MaxLinearAcceleration = FVector3f(20000.f, 20000.f, 20000.f);
-			ChaosCfg->bEnableAngularVelocityClamping = true;
-			ChaosCfg->MaxAngularVelocity = 180.f;
-			ChaosCfg->bEnableAngularAccelerationClamping = true;
-			ChaosCfg->MaxAngularAcceleration = 6000.f;
-		}
+		ApplyFabricPresetToChaosConfig(
+			ClothAsset->GetClothConfig<UChaosClothConfig>(),
+			FabricPreset,
+			bUseProxySimMesh,
+			EffCollisionThicknessCm,
+			bEffUseCCD,
+			bEnableSelfCollision,
+			EffWindScale);
 		SkeletalMeshComponent->SetTeleportDistanceThreshold(150.0f);
 		SkeletalMeshComponent->SetTeleportRotationThreshold(60.0f);
 
@@ -5090,24 +5491,72 @@ bool UMurimMutableTestLibrary::SyncClothToReshapedMutableMesh(USkeletalMeshCompo
 		const bool bBackstopEnabled = (CVarMurimClothBackstopEnabled.GetValueOnGameThread() != 0);
 
 		// Paint smooth geodesic MaxDistance weight map from the exact welded seam (0.0cm everywhere on seam -> ZERO tears!)
+		// For `WideSleeves`, additionally pin the upper-ridge arm-axis crest so hanging lower drapes swing freely under gravity!
 		const float GeodesicRampSpanCm = FMath::Max(18.0f, MaxSkirtZ - MinSkirtZ);
 		TArray<FVector> DynamicSkirtVerts;
 		DynamicSkirtVerts.Reserve(NumSimVerts);
 		{
+			// Precompute arm bone segments when GarmentType == WideSleeves
+			TArray<TPair<FVector3f, FVector3f>> ArmSegs;
+			if (GarmentType == EMurimClothGarmentType::WideSleeves)
+			{
+				const FReferenceSkeleton& RefSkelArm = SkelMesh->GetRefSkeleton();
+				const int32 NB = RefSkelArm.GetNum();
+				const TArray<FTransform>& LP = RefSkelArm.GetRefBonePose();
+				TArray<FTransform> CT;
+				CT.SetNum(NB);
+				for (int32 b = 0; b < NB; ++b)
+				{
+					const int32 P = RefSkelArm.GetParentIndex(b);
+					CT[b] = (P == INDEX_NONE) ? LP[b] : (LP[b] * CT[P]);
+				}
+				auto TryAddArmSeg = [&](const TCHAR* AName, const TCHAR* BName)
+				{
+					const int32 AI = RefSkelArm.FindBoneIndex(AName);
+					const int32 BI = RefSkelArm.FindBoneIndex(BName);
+					if (AI != INDEX_NONE && BI != INDEX_NONE)
+					{
+						ArmSegs.Add({ (FVector3f)CT[AI].GetLocation(), (FVector3f)CT[BI].GetLocation() });
+					}
+				};
+				TryAddArmSeg(TEXT("upperarm_l"), TEXT("lowerarm_l"));
+				TryAddArmSeg(TEXT("lowerarm_l"), TEXT("hand_l"));
+				TryAddArmSeg(TEXT("upperarm_r"), TEXT("lowerarm_r"));
+				TryAddArmSeg(TEXT("lowerarm_r"), TEXT("hand_r"));
+			}
+
 			FPointWeightMap& MaxDistMap = PhysMesh.FindOrAddWeightMap(EWeightMapTargetCommon::MaxDistance);
 			MaxDistMap.Values.SetNum(NumSimVerts);
 			for (int32 i = 0; i < NumSimVerts; ++i)
 			{
-				if (IsSeamPinned[i] != 0 || GeodesicDist[i] <= 0.01f)
+				bool bArmAxisPinned = false;
+				if (GarmentType == EMurimClothGarmentType::WideSleeves && !ArmSegs.IsEmpty())
+				{
+					const FVector3f& P = PhysMesh.Vertices[i];
+					for (const TPair<FVector3f, FVector3f>& Seg : ArmSegs)
+					{
+						const FVector3f AB = Seg.Value - Seg.Key;
+						const float LenSq = FMath::Max(1e-4f, AB.SizeSquared());
+						const float U = FMath::Clamp(FVector3f::DotProduct(P - Seg.Key, AB) / LenSq, 0.0f, 1.0f);
+						const FVector3f Closest = Seg.Key + AB * U;
+						// Pin upper ridge above/hugging the arm axis so hanging wide-sleeve drape falls naturally beneath it
+						if (P.Z >= Closest.Z - 1.5f && FVector3f::Dist(P, Closest) <= 10.0f)
+						{
+							bArmAxisPinned = true;
+							break;
+						}
+					}
+				}
+				if (IsSeamPinned[i] != 0 || bArmAxisPinned || GeodesicDist[i] <= 0.01f)
 				{
 					MaxDistMap.Values[i] = 0.0f;
 				}
 				else
 				{
 					const float T = FMath::Clamp(GeodesicDist[i] / GeodesicRampSpanCm, 0.0f, 1.0f);
-					// Smooth waist-tuck hinge: sleek 0..10cm compliance over upper 8cm below sash,
-					// opening smoothly to 17cm at hip joint and 85cm at hem for pure flowing Wuxia swing!
-					const float D = FMath::Pow(T, 0.95f) * 85.0f;
+					const float MaxSwingForType = (GarmentType == EMurimClothGarmentType::WideSleeves) ? 38.0f
+						: (GarmentType == EMurimClothGarmentType::Cloak ? 95.0f : 85.0f);
+					const float D = FMath::Pow(T, 0.95f) * MaxSwingForType;
 					MaxDistMap.Values[i] = D;
 					DynamicSkirtVerts.Add((FVector)PhysMesh.Vertices[i]);
 				}
@@ -5359,9 +5808,23 @@ bool UMurimMutableTestLibrary::SyncClothToReshapedMutableMesh(USkeletalMeshCompo
 			}
 			const TArray<FVector>& SkirtPtsForCapsules = (RenderSkirtVerts.Num() >= 50) ? RenderSkirtVerts : DynamicSkirtVerts;
 
-			UPhysicsAsset* FittedPA = bUseSkinnedMeshCollider
-				? MurimClothCapsuleSolver::BuildSkinnedTriangleMeshColliderFromMesh(SkelMesh, ClothAsset, EffCollisionThicknessCm, SkirtPtsForCapsules, CapDiag, bUseProxySimMesh)
-				: MurimClothCapsuleSolver::BuildAnatomicalLegCapsulesFromMesh(SkelMesh, ClothAsset, EffCollisionThicknessCm, SkirtPtsForCapsules, CapDiag);
+			UPhysicsAsset* FittedPA = nullptr;
+			if (GarmentType == EMurimClothGarmentType::WideSleeves)
+			{
+				// WideSleeves uses dedicated upperarm + forearm capsules (no leg capsules needed)
+				FittedPA = NewObject<UPhysicsAsset>(ClothAsset);
+				MurimClothCapsuleSolver::AppendMultiGarmentCapsules(SkelMesh, FittedPA, GarmentType, EffCollisionThicknessCm, CapDiag);
+			}
+			else
+			{
+				FittedPA = bUseSkinnedMeshCollider
+					? MurimClothCapsuleSolver::BuildSkinnedTriangleMeshColliderFromMesh(SkelMesh, ClothAsset, EffCollisionThicknessCm, SkirtPtsForCapsules, CapDiag, bUseProxySimMesh)
+					: MurimClothCapsuleSolver::BuildAnatomicalLegCapsulesFromMesh(SkelMesh, ClothAsset, EffCollisionThicknessCm, SkirtPtsForCapsules, CapDiag);
+				if (FittedPA && GarmentType == EMurimClothGarmentType::Cloak)
+				{
+					MurimClothCapsuleSolver::AppendMultiGarmentCapsules(SkelMesh, FittedPA, GarmentType, EffCollisionThicknessCm, CapDiag);
+				}
+			}
 			if (FittedPA)
 			{
 				ClothAsset->PhysicsAsset = FittedPA;
@@ -5374,10 +5837,11 @@ bool UMurimMutableTestLibrary::SyncClothToReshapedMutableMesh(USkeletalMeshCompo
 		}
 
 		UE_LOG(LogMurimMutableTest, Display,
-			TEXT("SyncClothToReshapedMutableMesh: '%s' verts=%d/%d fixed=%d (seam=%d/%d bnd=%d h05=%d h20=%d h45=%d seamZ=%.1f..%.1f) unmapped=%d Z=[%.1f..%.1f] | %s | Bones=[%s] | Capsules=%s [%s]"),
-			*ClothAsset->GetName(), UpdatedVerts, NumSimVerts, PhysMesh.NumFixedVerts,
-			SeamMatchedCount, TotalSeamPinned, NumBoundaryVerts, BndHist05, BndHist20, BndHist45,
-			(TotalSeamPinned > 0 ? MinSeamZ : 0.0f), (TotalSeamPinned > 0 ? MaxSeamZ : 0.0f),
+			TEXT("SyncClothToReshapedMutableMesh: '%s' Type=%s Preset=%s SelfCol=%d Wind=%.2f verts=%d/%d fixed=%d (seam=%d/%d bnd=%d) unmapped=%d Z=[%.1f..%.1f] | %s | Bones=[%s] | Capsules=%s [%s]"),
+			*ClothAsset->GetName(), GarmentTypeToString(GarmentType), GetFabricPresetValues(FabricPreset).Name,
+			bEnableSelfCollision ? 1 : 0, EffWindScale,
+			UpdatedVerts, NumSimVerts, PhysMesh.NumFixedVerts,
+			SeamMatchedCount, TotalSeamPinned, NumBoundaryVerts,
 			UnmappedRenderVerts, MinSkirtZ, MaxSkirtZ,
 			ProxyDiag.IsEmpty() ? TEXT("Proxy=OFF") : *ProxyDiag,
 			*BoneDiag,

@@ -9,8 +9,10 @@
 #include "ClothingAsset.h"
 #include "ClothingSystemRuntimeTypes.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/WindDirectionalSourceComponent.h"
 #include "Containers/Ticker.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/WindDirectionalSource.h"
 #include "Engine/World.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformTime.h"
@@ -18,6 +20,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "PhysicsEngine/PhysicsAsset.h"
+#include "PhysicsEngine/SkeletalBodySetup.h"
 #include "Rendering/SkeletalMeshRenderData.h"
 #include "UObject/UObjectIterator.h"
 
@@ -680,6 +683,7 @@ namespace MurimClothStabilityInternal
 {
 	static FTSTicker::FDelegateHandle GSmoothMotionHandle;
 	static TArray<TWeakObjectPtr<AActor>> GTempCrowdActors;
+	static TWeakObjectPtr<AWindDirectionalSource> GTempWindActor;
 }
 
 bool UMurimClothingAuditLibrary::StartSmoothWorldMotionTest(
@@ -1182,4 +1186,148 @@ FMurimClothRecoveryReport UMurimClothingAuditLibrary::FinishClothRecoverySamplin
 
 	GRecovery.bActive = false;
 	return Report;
+}
+
+FString UMurimClothingAuditLibrary::GetActiveClothDiagnosticsJson(USkeletalMeshComponent* SkelComp)
+{
+	using namespace MurimClothStabilityInternal;
+	if (!SkelComp || !SkelComp->GetSkeletalMeshAsset())
+	{
+		return TEXT("{\"ok\":false,\"error\":\"null_skel_comp\"}");
+	}
+	USkeletalMesh* Mesh = SkelComp->GetSkeletalMeshAsset();
+	UClothingAssetCommon* ClothAsset = nullptr;
+	for (UClothingAssetBase* Base : Mesh->GetMeshClothingAssets())
+	{
+		if (UClothingAssetCommon* Common = Cast<UClothingAssetCommon>(Base))
+		{
+			ClothAsset = Common;
+			break;
+		}
+	}
+	if (!ClothAsset)
+	{
+		return TEXT("{\"ok\":false,\"error\":\"no_cloth_asset\"}");
+	}
+
+	float Density = 0.0f, Bending = 0.0f, Area = 0.0f, Edge = 0.0f, Drag = 0.0f, Lift = 0.0f;
+	float Damping = 0.0f, LocalDamping = 0.0f, GravityScale = 1.0f, SelfColThick = 0.0f;
+	bool bSelfCol = false, bPointWind = false;
+	if (const UChaosClothConfig* Cfg = ClothAsset->GetClothConfig<UChaosClothConfig>())
+	{
+		Density = Cfg->Density;
+		Bending = Cfg->BendingStiffnessWeighted.Low;
+		Area = Cfg->AreaStiffnessWeighted.Low;
+		Edge = Cfg->EdgeStiffnessWeighted.Low;
+		Drag = Cfg->Drag.Low;
+		Lift = Cfg->Lift.Low;
+		Damping = Cfg->DampingCoefficient;
+		LocalDamping = Cfg->LocalDampingCoefficient;
+		GravityScale = Cfg->GravityScale;
+		bSelfCol = Cfg->bUseSelfCollisions;
+		SelfColThick = Cfg->SelfCollisionThickness;
+		bPointWind = Cfg->bUsePointBasedWindModel;
+	}
+
+	int32 TotalCapsules = 0;
+	TArray<FString> BoneNames;
+	if (UPhysicsAsset* PA = ClothAsset->PhysicsAsset)
+	{
+		for (const USkeletalBodySetup* BS : PA->SkeletalBodySetups)
+		{
+			if (!BS) { continue; }
+			const int32 Cnt = BS->AggGeom.TaperedCapsuleElems.Num() + BS->AggGeom.SphylElems.Num();
+			if (Cnt > 0)
+			{
+				TotalCapsules += Cnt;
+				BoneNames.Add(FString::Printf(TEXT("\"%s\""), *EscapeJson(BS->BoneName.ToString())));
+			}
+		}
+	}
+
+	// Sample live simulated cloth vertex centroid, max extent from pelvis, and NaN count
+	FVector Centroid(0.0, 0.0, 0.0);
+	int32 SimVerts = 0;
+	int32 NanVerts = 0;
+	float MaxExtentCm = 0.0f;
+	const FVector PelvisComp = SkelComp->GetBoneTransform(FName(TEXT("pelvis")), RTS_Component).GetLocation();
+	const TMap<int32, FClothSimulData>& SimMap = SkelComp->GetCurrentClothingData_AnyThread();
+	for (const TPair<int32, FClothSimulData>& Pair : SimMap)
+	{
+		const FClothSimulData& Data = Pair.Value;
+		const FTransform SimToComp = Data.ComponentRelativeTransform;
+		for (const FVector3f& P : Data.Positions)
+		{
+			if (!FMath::IsFinite(P.X) || !FMath::IsFinite(P.Y) || !FMath::IsFinite(P.Z))
+			{
+				++NanVerts;
+				continue;
+			}
+			const FVector CompP = SimToComp.TransformPosition((FVector)P);
+			Centroid += CompP;
+			++SimVerts;
+			MaxExtentCm = FMath::Max(MaxExtentCm, (float)FVector::Dist(CompP, PelvisComp));
+		}
+		if (SimVerts > 0) { break; }
+	}
+	if (SimVerts > 0)
+	{
+		Centroid /= (double)SimVerts;
+	}
+
+	FString J;
+	J += TEXT("{");
+	J += TEXT("\"ok\":true,");
+	J += FString::Printf(TEXT("\"asset\":\"%s\","), *EscapeJson(ClothAsset->GetName()));
+	J += FString::Printf(TEXT("\"density\":%.3f,\"bending\":%.4f,\"area\":%.3f,\"edge\":%.3f,"), Density, Bending, Area, Edge);
+	J += FString::Printf(TEXT("\"drag\":%.4f,\"lift\":%.4f,\"damping\":%.4f,\"local_damping\":%.4f,\"gravity_scale\":%.3f,"), Drag, Lift, Damping, LocalDamping, GravityScale);
+	J += FString::Printf(TEXT("\"self_collision\":%s,\"self_collision_thickness\":%.3f,\"point_based_wind\":%s,"),
+		bSelfCol ? TEXT("true") : TEXT("false"), SelfColThick, bPointWind ? TEXT("true") : TEXT("false"));
+	J += FString::Printf(TEXT("\"total_capsules\":%d,\"capsule_bones\":[%s],"), TotalCapsules, *FString::Join(BoneNames, TEXT(",")));
+	J += FString::Printf(TEXT("\"sim_verts\":%d,\"nan_verts\":%d,\"max_extent_cm\":%.2f,"), SimVerts, NanVerts, MaxExtentCm);
+	J += FString::Printf(TEXT("\"centroid_comp_cm\":[%.2f,%.2f,%.2f],\"sim_physics\":%s"),
+		Centroid.X, Centroid.Y, Centroid.Z, SkelComp->IsSimulatingPhysics() ? TEXT("true") : TEXT("false"));
+	J += TEXT("}");
+	return J;
+}
+
+bool UMurimClothingAuditLibrary::SetTemporaryWindSource(
+	UObject* WorldContextObject,
+	FRotator WindDirection,
+	float Strength,
+	float Speed)
+{
+	using namespace MurimClothStabilityInternal;
+	if (AWindDirectionalSource* Existing = GTempWindActor.Get())
+	{
+		if (IsValid(Existing))
+		{
+			Existing->Destroy();
+		}
+		GTempWindActor.Reset();
+	}
+	if (Strength <= 0.0f)
+	{
+		return true;
+	}
+	UWorld* World = WorldContextObject ? WorldContextObject->GetWorld() : nullptr;
+	if (!World)
+	{
+		return false;
+	}
+	FActorSpawnParameters SP;
+	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AWindDirectionalSource* Wind = World->SpawnActor<AWindDirectionalSource>(FVector(0.0, 0.0, 150.0), WindDirection, SP);
+	if (!Wind || !Wind->GetComponent())
+	{
+		return false;
+	}
+	UWindDirectionalSourceComponent* WC = Wind->GetComponent();
+	WC->SetStrength(Strength);
+	WC->SetSpeed(Speed);
+	WC->SetMinimumGustAmount(0.8f);
+	WC->SetMaximumGustAmount(1.6f);
+	WC->MarkRenderStateDirty();
+	GTempWindActor = Wind;
+	return true;
 }

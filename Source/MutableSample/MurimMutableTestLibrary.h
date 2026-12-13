@@ -13,6 +13,23 @@ class UCustomizableObjectInstance;
 class UMaterialInterface;
 class USkeletalMesh;
 
+UENUM(BlueprintType)
+enum class EMurimClothFabricPreset : uint8
+{
+	LinenRobe    = 0 UMETA(DisplayName = "Linen / Cotton Robe (Default)"),
+	Silk         = 1 UMETA(DisplayName = "Flowing Wuxia Silk"),
+	HeavyLeather = 2 UMETA(DisplayName = "Heavy Leather / Lamellar Coat"),
+};
+
+UENUM(BlueprintType)
+enum class EMurimClothGarmentType : uint8
+{
+	Skirt           = 0 UMETA(DisplayName = "Robe Skirt (7-Capsule Leg Solver)"),
+	Cloak           = 1 UMETA(DisplayName = "Cloak / Mantle (Spine + Shoulder + Leg Capsules)"),
+	WideSleeves     = 2 UMETA(DisplayName = "Wide Sleeves (Arm-Axis Pin + Forearm Capsules)"),
+	FullCircleHanfu = 3 UMETA(DisplayName = "Full-Circle Hanfu / Double-Panel (QEM Self-Collision)"),
+};
+
 USTRUCT(BlueprintType)
 struct FMurimPhysiqueMorphWeights
 {
@@ -301,6 +318,23 @@ public:
 		int32 SectionIndex,
 		const FString& AssetName,
 		UPhysicsAsset* OptionalCollisionPhysicsAsset,
+		float PinAboveZCm = 84.0f,
+		float FullSwingZCm = 32.0f,
+		float MaxSwingCm = 15.0f,
+		float CollisionThicknessCm = 1.6f);
+
+	/**
+	 * Generalized P1.3 Chaos Cloth setup supporting Skirt, Cloak, WideSleeves, and FullCircleHanfu
+	 * with physically calibrated LinenRobe / Silk / HeavyLeather presets (binds to LOD0 only).
+	 */
+	UFUNCTION(BlueprintCallable, Category = "MurimMutable")
+	static bool SetupGarmentChaosCloth(
+		USkeletalMesh* SkeletalMesh,
+		int32 SectionIndex,
+		const FString& AssetName,
+		UPhysicsAsset* OptionalCollisionPhysicsAsset,
+		EMurimClothGarmentType GarmentType = EMurimClothGarmentType::Skirt,
+		EMurimClothFabricPreset FabricPreset = EMurimClothFabricPreset::LinenRobe,
 		float PinAboveZCm = 84.0f,
 		float FullSwingZCm = 32.0f,
 		float MaxSwingCm = 15.0f,

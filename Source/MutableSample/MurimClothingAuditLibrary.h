@@ -511,4 +511,23 @@ public:
 		float MaxFinalFlareP95Cm = 4.5f,
 		float MaxAllowedSignFlipPct = 8.0f,
 		const FString& OptionalSaveJsonPath = TEXT(""));
+
+	/**
+	 * Returns JSON diagnostics for the active LOD0 cloth asset on SkelComp:
+	 * ChaosClothConfig preset params (density, bending, drag, lift, self_collision),
+	 * PhysicsAsset capsule count + bone list, and live simulated cloth vertex centroid/bounds/NaN count.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "MurimQA")
+	static FString GetActiveClothDiagnosticsJson(USkeletalMeshComponent* SkelComp);
+
+	/**
+	 * Spawns/updates a real AWindDirectionalSource in the active PIE/Game world for open-world wind cloth QA.
+	 * Pass Strength <= 0.0f to destroy the temporary wind source cleanly.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "MurimQA")
+	static bool SetTemporaryWindSource(
+		UObject* WorldContextObject,
+		FRotator WindDirection = FRotator(0.0f, 0.0f, 0.0f),
+		float Strength = 3.0f,
+		float Speed = 2.5f);
 };

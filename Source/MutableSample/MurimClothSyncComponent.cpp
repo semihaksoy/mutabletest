@@ -123,6 +123,10 @@ bool UMurimClothSyncComponent::SyncIfNeeded(bool bForce)
 
 	int32 ProxyMode = 1;
 	int32 ColliderMode = 0;
+	int32 PresetMode = -1;
+	int32 GarmentMode = -1;
+	int32 SelfColMode = -1;
+	int32 WindScaleInt = 100;
 	if (IConsoleVariable* CVarProxy = IConsoleManager::Get().FindConsoleVariable(TEXT("murim.ClothUseProxySimMesh")))
 	{
 		ProxyMode = CVarProxy->GetInt();
@@ -131,11 +135,33 @@ bool UMurimClothSyncComponent::SyncIfNeeded(bool bForce)
 	{
 		ColliderMode = CVarCol->GetInt();
 	}
+	if (IConsoleVariable* CVarPreset = IConsoleManager::Get().FindConsoleVariable(TEXT("murim.ClothFabricPreset")))
+	{
+		PresetMode = CVarPreset->GetInt();
+	}
+	if (IConsoleVariable* CVarGarment = IConsoleManager::Get().FindConsoleVariable(TEXT("murim.ClothGarmentType")))
+	{
+		GarmentMode = CVarGarment->GetInt();
+	}
+	if (IConsoleVariable* CVarSC = IConsoleManager::Get().FindConsoleVariable(TEXT("murim.ClothSelfCollision")))
+	{
+		SelfColMode = CVarSC->GetInt();
+	}
+	if (IConsoleVariable* CVarWind = IConsoleManager::Get().FindConsoleVariable(TEXT("murim.ClothWindScale")))
+	{
+		WindScaleInt = FMath::RoundToInt(CVarWind->GetFloat() * 100.0f);
+	}
+	uint32 ConfigHash = HashCombine(GetTypeHash(ProxyMode), GetTypeHash(ColliderMode));
+	ConfigHash = HashCombine(ConfigHash, GetTypeHash(PresetMode));
+	ConfigHash = HashCombine(ConfigHash, GetTypeHash(GarmentMode));
+	ConfigHash = HashCombine(ConfigHash, GetTypeHash(SelfColMode));
+	ConfigHash = HashCombine(ConfigHash, GetTypeHash(WindScaleInt));
 
 	if (!bForce
 		&& LastSyncedMesh.Get() == CurMesh
 		&& LastSyncedProxyMode == ProxyMode
-		&& LastSyncedColliderMode == ColliderMode)
+		&& LastSyncedColliderMode == ColliderMode
+		&& LastSyncedConfigHash == ConfigHash)
 	{
 		return false;
 	}
@@ -146,10 +172,23 @@ bool UMurimClothSyncComponent::SyncIfNeeded(bool bForce)
 		LastSyncedMesh = CurMesh;
 		LastSyncedProxyMode = ProxyMode;
 		LastSyncedColliderMode = ColliderMode;
+		LastSyncedConfigHash = ConfigHash;
 		++SyncCount;
 		return true;
 	}
 	return false;
+}
+
+void UMurimClothSyncComponent::SetMountedMotionMode(bool bMounted)
+{
+	bIsMountedMode = bMounted;
+	if (USkeletalMeshComponent* BodyComp = CachedBodyComp.Get())
+	{
+		// Raise teleport threshold during fast horseback gallop so 700-1000 cm/s travel never triggers snap-reset,
+		// while preserving strict 150 cm guard on foot.
+		BodyComp->SetTeleportDistanceThreshold(bMounted ? 320.0f : 150.0f);
+		BodyComp->SetTeleportRotationThreshold(bMounted ? 90.0f : 60.0f);
+	}
 }
 
 void UMurimClothSyncComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -173,6 +212,34 @@ void UMurimClothSyncComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 	if (CurMesh && LastSyncedMesh.Get() != CurMesh && !CurMesh->GetMeshClothingAssets().IsEmpty())
 	{
 		SyncIfNeeded(false);
+	}
+
+	// 0. Ragdoll / Death physics-transition guard & high-speed mounted gallop auto-adaptation
+	const bool bIsSimPhys = BodyComp->IsSimulatingPhysics();
+	if (bIsSimPhys != bWasSimulatingPhysics)
+	{
+		// Single clean cloth reset on ragdoll entry/exit prevents impulse blowup on sudden pelvis/limb acceleration
+		BodyComp->ForceClothNextUpdateTeleportAndReset();
+		bWasSimulatingPhysics = bIsSimPhys;
+	}
+	if (AActor* Owner = GetOwner())
+	{
+		const FVector CurLoc = Owner->GetActorLocation();
+		if (bHasPrevActorLocation && DeltaTime > 1e-4f)
+		{
+			const float SpeedCmPerSec = FVector::Dist(CurLoc, PrevActorLocation) / DeltaTime;
+			const bool bHighSpeed = (SpeedCmPerSec > 500.0f && SpeedCmPerSec < 2500.0f);
+			if (bHighSpeed && !bIsMountedMode)
+			{
+				BodyComp->SetTeleportDistanceThreshold(320.0f);
+			}
+			else if (!bHighSpeed && !bIsMountedMode && BodyComp->GetTeleportDistanceThreshold() > 160.0f)
+			{
+				BodyComp->SetTeleportDistanceThreshold(150.0f);
+			}
+		}
+		PrevActorLocation = CurLoc;
+		bHasPrevActorLocation = true;
 	}
 
 	// 1. Proactive Pre-Wrap Cloth Reset for looping single-node animations (zero Lobby UI dependency!)

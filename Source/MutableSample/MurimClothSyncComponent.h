@@ -59,6 +59,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Murim|Cloth")
 	bool SyncIfNeeded(bool bForce = false);
 
+	/** Enable/disable high-speed mounted horseback tuning (raises teleport threshold & prevents gallop snap). */
+	UFUNCTION(BlueprintCallable, Category = "Murim|Cloth")
+	void SetMountedMotionMode(bool bMounted);
+
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Murim|Cloth")
+	bool bIsMountedMode = false;
+
 	/** Number of successful runtime cloth syncs performed by this component (diagnostic / QA). */
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Murim|Cloth")
 	int32 SyncCount = 0;
@@ -88,6 +95,10 @@ private:
 
 	int32 LastSyncedProxyMode = -1;
 	int32 LastSyncedColliderMode = -1;
+	uint32 LastSyncedConfigHash = 0;
+	bool bWasSimulatingPhysics = false;
+	FVector PrevActorLocation = FVector::ZeroVector;
+	bool bHasPrevActorLocation = false;
 	float PrevAnimPosSec = -1.0f;
 	bool bPreWrapResetArmed = false;
 	float DistanceCheckAccumSec = 0.0f;
