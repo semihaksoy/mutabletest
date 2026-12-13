@@ -1,0 +1,26 @@
+# Unreal Engine 5 generated / cache directories
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+Build/
+
+# IDE & build artifacts
+.vs/
+.idea/
+.vscode/
+*.sln
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+*.user
+*.pdb
+*.log
+*.tmp
+*.bak
+
+# Unreal user-local content folders
+Content/Developers/
+Content/Collections/

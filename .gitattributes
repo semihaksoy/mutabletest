@@ -1,0 +1,5 @@
+# Selective Git LFS strictly for >50MB MetaHuman base skeletal mesh assets (keeps LFS well under GitHub's 1 GB free quota)
+Content/MurimSim/Characters/Base/Male/SK_Male_MH.uasset filter=lfs diff=lfs merge=lfs -text
+Content/MurimSim/Characters/Base/Male/SK_Male_MH_Head.uasset filter=lfs diff=lfs merge=lfs -text
+Content/MurimSim/Characters/Base/Female/SK_Female_MH.uasset filter=lfs diff=lfs merge=lfs -text
+Content/MurimSim/Characters/Base/Female/SK_Female_MH_Head.uasset filter=lfs diff=lfs merge=lfs -text

@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>MurimSim Studio Panel</title>
+  <link rel="stylesheet" href="murim_theme.css" />
+  <style>
+    .cat-pills { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+    .cat-pills .mini-pill { padding: 3px 2px; text-align: center; }
+    .timeline-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px 9px;
+      border-radius: var(--radius-md);
+      background: var(--bg-input);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .timeline-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+    }
+    .speed-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .audit-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .audit-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-height: 180px;
+      overflow-y: auto;
+    }
+    .audit-item {
+      padding: 5px 8px;
+      border-radius: 4px;
+      background: var(--bg-input);
+      border-left: 2px solid var(--danger);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-secondary);
+    }
+    .audit-item.ok {
+      border-left-color: var(--jade);
+      color: #9ae8ca;
+    }
+  </style>
+</head>
+<body>
+  <!-- Collapsed Right Dock -->
+  <div class="collapsed-dock" id="collapsedDock" style="margin-left:auto;" title="Expand Studio Panel">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#e5c88e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="15 18 9 12 15 6"></polyline>
+    </svg>
+    <span class="dock-label">STUDIO</span>
+  </div>
+
+  <!-- Refactored 3-Tab Studio Shell (Zero Overflow!) -->
+  <div class="murim-shell">
+    <div class="panel-header">
+      <div class="brand-block">
+        <div class="seal-emblem" style="background:linear-gradient(135deg,#344054,#191e29);">影</div>
+        <div class="brand-text">
+          <div class="panel-title">Studio</div>
+          <div class="panel-subtitle">
+            <span class="status-dot" id="statusDot"></span>
+            <span id="statusText">A-Pose · Ready</span>
+          </div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" id="btnReload" title="Hot Reload UI">
+          <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+        </button>
+        <button class="icon-btn" id="btnCollapseRight" title="Collapse Studio">
+          <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Clean 3-Tab Studio Bar -->
+    <div class="nav-bar" id="studioNav">
+      <button class="nav-tab active" data-tab="anim">Animation</button>
+      <button class="nav-tab" data-tab="physics">Physics &amp; View</button>
+      <button class="nav-tab" data-tab="qa">QA &amp; Dev</button>
+    </div>
+
+    <!-- Dynamic Tab Body (Fits 100% cleanly on screen!) -->
+    <div class="panel-body" id="studioBody">
+      <div class="panel-subtitle">Connecting to Studio...</div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const CATS = ["All", "Base", "Locomotion", "Agility", "Combat"];
+      const SPEEDS = [0.25, 0.5, 1.0, 1.5];
+
+      let studio = null;
+      let fullState = null;
+      let activeTab = "anim"; // anim | physics | qa
+      let activeCat = "All";
+      let isScrubbing = false;
+      let lastAudit = null;
+
+      function getBridge() {
+        return window.ue && window.ue.murim ? window.ue.murim : null;
+      }
+
+      async function callBridge(method, ...args) {
+        const b = getBridge();
+        if (!b || typeof b[method] !== "function") return null;
+        try {
+          const raw = await b[method](...args);
+          return typeof raw === "string" && raw.length ? JSON.parse(raw) : raw;
+        } catch (e) {
+          console.error("Studio bridge err", method, e);
+          return null;
+        }
+      }
+
+      function updateRangeBg(el) {
+        const pct = parseFloat(el.value) * 100;
+        el.style.background = `linear-gradient(90deg, #c9a66b 0%, #e5c88e ${pct}%, rgba(255,255,255,0.11) ${pct}%)`;
+      }
+
+      function updateHeaderStatus(s) {
+        const dot = document.getElementById("statusDot");
+        const txt = document.getElementById("statusText");
+        dot.className = "status-dot" + (s.animPlaying ? " playing" : (s.animPaused ? " paused" : ""));
+        const mode = s.animIndex === 0 ? "Ready" : (s.animPlaying ? "Playing" : (s.animPaused ? "Paused" : "Stopped"));
+        txt.textContent = `${s.animName || "A-Pose"} · ${mode}`;
+      }
+
+      function renderAnimTab(container) {
+        // 1. Animation Clips
+        const clipSec = document.createElement("div");
+        clipSec.className = "section";
+        clipSec.innerHTML = `<div class="section-head"><span class="section-label">Clip Selection</span><button class="mini-pill" id="btnAPose">A-Pose</button></div>`;
+        clipSec.querySelector("#btnAPose").onclick = async () => {
+          const s = await callBridge("resettoapose");
+          if (s) { studio = s; updateHeaderStatus(s); renderBody(); }
+        };
+
+        const cats = document.createElement("div");
+        cats.className = "cat-pills";
+        CATS.forEach((c) => {
+          const p = document.createElement("button");
+          p.className = "mini-pill" + (activeCat === c ? " active" : "");
+          p.textContent = c === "Locomotion" ? "Move" : c;
+          p.onclick = () => { activeCat = c; renderBody(); };
+          cats.appendChild(p);
+        });
+        clipSec.appendChild(cats);
+
+        const grid = document.createElement("div");
+        grid.className = "btn-grid cols-2";
+        ((studio && studio.animations) || [])
+          .filter((a) => activeCat === "All" || a.category === activeCat)
+          .forEach((a) => {
+            const b = document.createElement("button");
+            b.className = "m-btn" + (a.index === studio.animIndex ? " active" : "");
+            b.textContent = a.name;
+            b.onclick = async () => {
+              const s = await callBridge("selectanimation", a.index, a.index > 0);
+              if (s) { studio = s; updateHeaderStatus(s); renderBody(); }
+            };
+            grid.appendChild(b);
+          });
+        clipSec.appendChild(grid);
+        container.appendChild(clipSec);
+
+        // 2. Playback & Timeline Scrubber
+        const playSec = document.createElement("div");
+        playSec.className = "section";
+        playSec.innerHTML = `<div class="section-head"><span class="section-label">Playback</span></div>`;
+
+        const trans = document.createElement("div");
+        trans.className = "btn-grid cols-3";
+        [
+          { id: "play",  label: "▶ Play",  cls: "jade", fn: "playanimation" },
+          { id: "pause", label: "❚❚ Pause", cls: "",     fn: "pauseanimation" },
+          { id: "stop",  label: "■ Reset", cls: "",     fn: "stopanimation" }
+        ].forEach((t) => {
+          const b = document.createElement("button");
+          b.className = "m-btn " + t.cls;
+          b.textContent = t.label;
+          b.onclick = async () => {
+            const s = await callBridge(t.fn);
+            if (s) { studio = s; updateHeaderStatus(s); renderBody(); }
+          };
+          trans.appendChild(b);
+        });
+        playSec.appendChild(trans);
+
+        const dur = studio.animDuration || 0;
+        const cur = studio.animTime || 0;
+        const tlBox = document.createElement("div");
+        tlBox.className = "timeline-row";
+        tlBox.innerHTML = `
+          <div class="timeline-meta">
+            <span style="color:var(--text-secondary)">Timeline</span>
+            <span class="slider-val" id="timeReadout">${cur.toFixed(2)}s / ${dur.toFixed(2)}s</span>
+          </div>`;
+        const tl = document.createElement("input");
+        tl.type = "range";
+        tl.id = "timelineSlider";
+        tl.className = "murim-range";
+        tl.min = "0"; tl.max = "1"; tl.step = "0.005";
+        tl.value = dur > 0.001 ? String(Math.min(1, cur / dur)) : "0";
+        updateRangeBg(tl);
+        let scrubTimer = null;
+        tl.onpointerdown = () => { isScrubbing = true; };
+        tl.onpointerup   = () => { isScrubbing = false; };
+        tl.oninput = () => {
+          updateRangeBg(tl);
+          const norm = parseFloat(tl.value);
+          if (scrubTimer) clearTimeout(scrubTimer);
+          scrubTimer = setTimeout(async () => {
+            const s = await callBridge("scrubanimation", norm);
+            if (s) {
+              studio = s;
+              updateHeaderStatus(s);
+              const ro = document.getElementById("timeReadout");
+              if (ro) ro.textContent = `${(s.animTime || 0).toFixed(2)}s / ${(s.animDuration || 0).toFixed(2)}s`;
+            }
+          }, 25);
+        };
+        tlBox.appendChild(tl);
+
+        const spdRow = document.createElement("div");
+        spdRow.className = "speed-row";
+        spdRow.innerHTML = `<span style="font-size:10.5px;color:var(--text-muted)">Speed</span>`;
+        const spdBtns = document.createElement("div");
+        spdBtns.style.display = "flex"; spdBtns.style.gap = "4px";
+        SPEEDS.forEach((sp) => {
+          const b = document.createElement("button");
+          b.className = "mini-pill" + (Math.abs((studio.animSpeed || 1) - sp) < 0.05 ? " active" : "");
+          b.textContent = `${sp}×`;
+          b.onclick = async () => {
+            const s = await callBridge("setanimspeed", sp);
+            if (s) { studio = s; renderBody(); }
+          };
+          spdBtns.appendChild(b);
+        });
+        spdRow.appendChild(spdBtns);
+        tlBox.appendChild(spdRow);
+        playSec.appendChild(tlBox);
+        container.appendChild(playSec);
+
+        // 3. Quick Angle Strip (Convenient right under playback)
+        const camSec = document.createElement("div");
+        camSec.className = "section";
+        camSec.innerHTML = `<div class="section-head"><span class="section-label">Quick View</span></div>`;
+        const camGrid = document.createElement("div");
+        camGrid.className = "btn-grid cols-3";
+        [
+          { id: "front",  label: "Front" },
+          { id: "side_l", label: "Left 90°" },
+          { id: "side_r", label: "Right 90°" },
+          { id: "back",   label: "Back 180°" },
+          { id: "body",   label: "Full Body" },
+          { id: "head",   label: "Face" }
+        ].forEach((c) => {
+          const b = document.createElement("button");
+          b.className = "m-btn" + (studio.camPreset === c.id ? " active" : "");
+          b.textContent = c.label;
+          b.onclick = async () => {
+            const s = await callBridge("setcamerapreset", c.id);
+            if (s) { studio = s; renderBody(); }
+          };
+          camGrid.appendChild(b);
+        });
+        camSec.appendChild(camGrid);
+        container.appendChild(camSec);
+      }
+
+      function createToggleRow(title, desc, isOn, onClick) {
+        const row = document.createElement("div");
+        row.className = "toggle-row" + (isOn ? " is-on" : "");
+        row.innerHTML = `
+          <div>
+            <div class="toggle-title">${title}</div>
+            <div class="toggle-desc">${desc}</div>
+          </div>
+          <div class="switch-track"><div class="switch-thumb"></div></div>`;
+        row.onclick = onClick;
+        return row;
+      }
+
+      function renderPhysicsTab(container) {
+        const physSec = document.createElement("div");
+        physSec.className = "section";
+        physSec.innerHTML = `<div class="section-head"><span class="section-label">Chaos Cloth &amp; Collision</span></div>`;
+
+        physSec.appendChild(createToggleRow(
+          "Cloth Simulation", "Real-time Chaos Cloth solver", !!studio.clothEnabled,
+          async () => { const s = await callBridge("setclothenabled", !studio.clothEnabled); if (s) { studio = s; renderBody(); } }
+        ));
+        physSec.appendChild(createToggleRow(
+          "Capsule Collision", "Leg & torso collision capsules", !!studio.capPhysicsEnabled,
+          async () => { const s = await callBridge("setcapphysicsenabled", !studio.capPhysicsEnabled); if (s) { studio = s; renderBody(); } }
+        ));
+        physSec.appendChild(createToggleRow(
+          "Backstop Constraint", "Prevents inward cloth collapse", !!studio.backstopEnabled,
+          async () => { const s = await callBridge("setbackstopenabled", !studio.backstopEnabled); if (s) { studio = s; renderBody(); } }
+        ));
+        physSec.appendChild(createToggleRow(
+          "Debug Capsules", "Render 3D collision wireframe", !!studio.drawCapsules,
+          async () => { const s = await callBridge("setdrawcapsules", !studio.drawCapsules); if (s) { studio = s; renderBody(); } }
+        ));
+        container.appendChild(physSec);
+
+        // Camera & Framing
+        const camSec = document.createElement("div");
+        camSec.className = "section";
+        camSec.innerHTML = `<div class="section-head"><span class="section-label">Camera &amp; Turn Angle</span></div>`;
+        const camGrid = document.createElement("div");
+        camGrid.className = "btn-grid cols-2";
+        [
+          { id: "front",  label: "Front (0°)" },
+          { id: "back",   label: "Back (180°)" },
+          { id: "side_l", label: "Left Side (90°)" },
+          { id: "side_r", label: "Right Side (-90°)" },
+          { id: "body",   label: "Full Body Frame" },
+          { id: "head",   label: "Head Close-Up" }
+        ].forEach((c) => {
+          const b = document.createElement("button");
+          b.className = "m-btn" + (studio.camPreset === c.id ? " active" : "");
+          b.textContent = c.label;
+          b.onclick = async () => {
+            const s = await callBridge("setcamerapreset", c.id);
+            if (s) { studio = s; renderBody(); }
+          };
+          camGrid.appendChild(b);
+        });
+        camSec.appendChild(camGrid);
+
+        const resetCam = document.createElement("button");
+        resetCam.className = "m-btn";
+        resetCam.textContent = "Reset View & Angle";
+        resetCam.onclick = async () => {
+          const s = await callBridge("setcamerapreset", "reset");
+          if (s) { studio = s; renderBody(); }
+        };
+        camSec.appendChild(resetCam);
+        container.appendChild(camSec);
+      }
+
+      function renderQaDevTab(container) {
+        // 1. Live 3D Geometric QA Auditor
+        const qaSec = document.createElement("div");
+        qaSec.className = "section";
+        qaSec.innerHTML = `<div class="section-head"><span class="section-label">3D Geometric Audit</span></div>`;
+
+        const btns = document.createElement("div");
+        btns.className = "btn-grid cols-2";
+        const runBtn = document.createElement("button");
+        runBtn.className = "m-btn jade";
+        runBtn.textContent = "Run 3D Scan";
+        const clrBtn = document.createElement("button");
+        clrBtn.className = "m-btn";
+        clrBtn.textContent = "Clear Markers";
+        btns.appendChild(runBtn);
+        btns.appendChild(clrBtn);
+        qaSec.appendChild(btns);
+
+        const badges = document.createElement("div");
+        badges.className = "audit-badges";
+        const list = document.createElement("div");
+        list.className = "audit-list";
+
+        function paintAudit(r) {
+          if (!r) {
+            badges.innerHTML = `<span class="pill-badge">Not scanned yet</span>`;
+            list.innerHTML = "";
+            return;
+          }
+          badges.innerHTML = `
+            <span class="pill-badge ${r.penetrationPassed ? "pass" : "fail"}">Clipping: ${r.penetrationPassed ? "PASS" : "FAIL"}</span>
+            <span class="pill-badge ${r.capsulePassed ? "pass" : "fail"}">Capsules: ${r.capsulePassed ? "PASS" : "FAIL"}</span>
+            <span class="pill-badge ${r.topoPassed ? "pass" : "fail"}">Stretch: ${r.topoPassed ? "PASS" : "FAIL"}</span>`;
+          const items = [];
+          (r.penetrations || []).forEach((p) => {
+            items.push(`<div class="audit-item">${p.pair}: ${p.severe}v (${p.maxMm.toFixed(1)}mm @ ${p.bone})</div>`);
+          });
+          (r.capsules || []).filter((c) => !c.passed).forEach((c) => {
+            items.push(`<div class="audit-item">Cap ${c.region}: ${c.pctOut.toFixed(0)}% out (+${c.maxMm.toFixed(1)}mm)</div>`);
+          });
+          if (r.stretchEdges > 0) items.push(`<div class="audit-item">Stretch: ${r.stretchEdges} edges (${r.maxStretch.toFixed(2)}x)</div>`);
+          if (r.staticSpikes > 0) items.push(`<div class="audit-item">Static Spikes: ${r.staticSpikes}</div>`);
+          if (!items.length) items.push(`<div class="audit-item ok">All 3D geometric checks passed!</div>`);
+          list.innerHTML = items.join("");
+        }
+
+        paintAudit(lastAudit);
+        runBtn.onclick = async () => {
+          badges.innerHTML = `<span class="pill-badge">Scanning...</span>`;
+          const r = await callBridge("runquick3daudit", true);
+          if (r && r.ok) { lastAudit = r; paintAudit(r); }
+        };
+        clrBtn.onclick = () => callBridge("clearauditmarkers");
+
+        qaSec.appendChild(badges);
+        qaSec.appendChild(list);
+        container.appendChild(qaSec);
+
+        // 2. Technical / Pipeline Overrides (moved cleanly out of player tabs!)
+        const devSec = document.createElement("div");
+        devSec.className = "section";
+        devSec.innerHTML = `<div class="section-head"><span class="section-label">Pipeline Overrides</span></div>`;
+
+        const reshapeP = fullState && fullState.params ? fullState.params["ClothingReshape"] : null;
+        if (reshapeP) {
+          const isOn = reshapeP.value === "On";
+          devSec.appendChild(createToggleRow(
+            "Clothing Reshape Fit", "Mutable body-to-garment cage fit", isOn,
+            async () => {
+              const target = isOn ? "Off" : "On";
+              const res = await callBridge("setenumparam", "ClothingReshape", target);
+              if (res && res.ok) { reshapeP.value = res.option; renderBody(); }
+            }
+          ));
+        }
+
+        const modP = fullState && fullState.params ? fullState.params["UseModestyShorts"] : null;
+        if (modP) {
+          const isOn = (modP.value || 0) >= 0.5;
+          devSec.appendChild(createToggleRow(
+            "Modesty Shorts Shader", "Painted underwear layer on base skin", isOn,
+            async () => {
+              const target = isOn ? 0.0 : 1.0;
+              const res = await callBridge("setfloatparam", "UseModestyShorts", target);
+              if (res && res.ok) { modP.value = target; renderBody(); }
+            }
+          ));
+        }
+
+        const resetAllBtn = document.createElement("button");
+        resetAllBtn.className = "m-btn";
+        resetAllBtn.textContent = "Reset All Character Parameters";
+        resetAllBtn.onclick = async () => {
+          const full = await callBridge("resetallparams");
+          if (full && full.ready) fullState = full;
+          await callBridge("reloadwebui");
+        };
+        devSec.appendChild(resetAllBtn);
+        container.appendChild(devSec);
+      }
+
+      function renderBody() {
+        const body = document.getElementById("studioBody");
+        body.innerHTML = "";
+        if (!studio) return;
+        if (activeTab === "anim") renderAnimTab(body);
+        else if (activeTab === "physics") renderPhysicsTab(body);
+        else renderQaDevTab(body);
+      }
+
+      // Studio Tab Switching
+      document.querySelectorAll("#studioNav .nav-tab").forEach((btn) => {
+        btn.onclick = async () => {
+          activeTab = btn.dataset.tab;
+          document.querySelectorAll("#studioNav .nav-tab").forEach((x) => x.classList.toggle("active", x === btn));
+          if (activeTab === "qa" && !fullState) {
+            fullState = await callBridge("getfullstatejson");
+          }
+          renderBody();
+        };
+      });
+
+      function setCollapsed(isCol, notifyCpp) {
+        document.body.classList.toggle("is-collapsed", isCol);
+        if (notifyCpp) callBridge("setrightpanelcollapsed", isCol);
+      }
+
+      document.getElementById("btnCollapseRight").onclick = () => setCollapsed(true, true);
+      document.getElementById("collapsedDock").onclick    = () => setCollapsed(false, true);
+      document.getElementById("btnReload").onclick        = () => callBridge("reloadwebui");
+      window.onMurimCollapseSync = (_, rightCol) => setCollapsed(!!rightCol, false);
+
+      setInterval(async () => {
+        if (!studio || !studio.animPlaying || isScrubbing || activeTab !== "anim") return;
+        const s = await callBridge("getstudiostatusjson");
+        if (s) {
+          studio = s;
+          const ro = document.getElementById("timeReadout");
+          const tl = document.getElementById("timelineSlider");
+          const dur = s.animDuration || 0;
+          const cur = s.animTime || 0;
+          if (ro) ro.textContent = `${cur.toFixed(2)}s / ${dur.toFixed(2)}s`;
+          if (tl) { tl.value = dur > 0.001 ? String(Math.min(1, cur / dur)) : "0"; updateRangeBg(tl); }
+        }
+      }, 250);
+
+      async function boot() {
+        for (let i = 0; i < 30; i++) {
+          const s = await callBridge("getstudiostatusjson");
+          if (s && s.animations) {
+            studio = s;
+            updateHeaderStatus(s);
+            renderBody();
+            return;
+          }
+          await new Promise((r) => setTimeout(r, 200));
+        }
+      }
+
+      boot();
+    })();
+  </script>
+</body>
+</html>

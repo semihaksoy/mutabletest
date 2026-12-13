@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>MurimSim Character Forge</title>
+  <link rel="stylesheet" href="murim_theme.css" />
+</head>
+<body>
+  <!-- Collapsed Left Dock -->
+  <div class="collapsed-dock" id="collapsedDock" title="Expand Character Forge">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#e5c88e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+    <span class="dock-label">CHARACTER</span>
+  </div>
+
+  <!-- Main Character Forge Shell -->
+  <div class="murim-shell">
+    <div class="panel-header">
+      <div class="brand-block">
+        <div class="seal-emblem">武</div>
+        <div class="brand-text">
+          <div class="panel-title">Character Forge</div>
+          <div class="panel-subtitle" id="activeTabSubtitle">Modular Garments &amp; Gear</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" id="btnRandomize" title="Randomize Current Tab">
+          <svg viewBox="0 0 24 24"><polyline points="16 3 21 3 21 8"></polyline><line x1="4" y1="20" x2="21" y2="3"></line><polyline points="21 16 21 21 16 21"></polyline><line x1="15" y1="15" x2="21" y2="21"></line><line x1="4" y1="4" x2="9" y2="9"></line></svg>
+        </button>
+        <button class="icon-btn" id="btnResetTab" title="Reset Current Tab">
+          <svg viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+        </button>
+        <button class="icon-btn" id="btnCollapseLeft" title="Collapse Panel">
+          <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Single-Row 5-Category Navigation -->
+    <div class="nav-bar" id="navBar"></div>
+
+    <!-- Dynamic Body -->
+    <div class="panel-body" id="contentBody">
+      <div class="panel-subtitle">Loading character parameters...</div>
+    </div>
+
+    <!-- Footer -->
+    <div class="panel-footer">
+      <button class="m-btn primary" id="btnConfirm">Confirm &amp; Preview</button>
+      <div class="cam-hint">RMB Drag: Orbit &nbsp;·&nbsp; Wheel: Zoom &nbsp;·&nbsp; Double-Click Slider: Reset</div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const MAIN_TABS = [
+        { id: "outfit", label: "Outfit", state: "Outfit",       sub: "Modular Garments & Loadouts" },
+        { id: "body",   label: "Body",   state: "Body",         sub: "Dynamic 2-Stat Physique" },
+        { id: "hair",   label: "Hair",   state: "Hair & Beard", sub: "Hair, Beard, Mustache & Brows" },
+        { id: "skin",   label: "Skin",   state: "Skin & Eyes",  sub: "Complexion, Aging & Eyes" },
+        { id: "face",   label: "Face",   state: "Face Shape",   sub: "Heritage, Sculpt & Expressions" }
+      ];
+
+      const OUTFIT_SLOTS = [
+        { param: "Outfit_Head",  label: "Headgear & Mask" },
+        { param: "Outfit_Torso", label: "Torso Robe" },
+        { param: "Outfit_Hands", label: "Gloves & Wraps" },
+        { param: "Outfit_Legs",  label: "Trousers" },
+        { param: "Outfit_Feet",  label: "Boots" }
+      ];
+
+      const GROOM_SLOTS = [
+        { param: "HairStyle",     label: "Hair Style" },
+        { param: "BeardStyle",    label: "Beard Style" },
+        { param: "MustacheStyle", label: "Mustache" },
+        { param: "EyebrowsStyle", label: "Eyebrows" }
+      ];
+
+      const FRIENDLY_NAMES = {
+        "Melanin": "Melanin",
+        "AgeWeight": "Age",
+        "AgeNormalStrength": "Wrinkle Depth",
+        "SkinRoughness": "Skin Matte",
+        "ScarIntensity": "Scars",
+        "StubbleIntensity": "Stubble",
+        "IrisRadiusUV": "Iris Size",
+        "PupilScale": "Pupil Scale",
+        "LimbalRing": "Limbal Ring",
+        "ScleraWear": "Eye Wear",
+        "SaltPepper_Mix": "Salt & Pepper",
+        "Face_Fat": "Face Fullness",
+        "Face_Gaunt": "Gaunt / Hollow",
+        "Face_Asymmetry": "Asymmetry",
+        "Face_Layer1_Mix": "Base Detail Mix",
+        "Sculpt_BrowRidge": "Brow Ridge",
+        "Sculpt_EyeSize": "Eye Size",
+        "Sculpt_EyeTilt": "Eye Tilt",
+        "Sculpt_EyeSpacing": "Eye Spacing",
+        "Sculpt_NoseLength": "Nose Length",
+        "Sculpt_NoseWidth": "Nose Width",
+        "Sculpt_NoseBridge": "Nose Bridge",
+        "Sculpt_LipFullness": "Lip Fullness",
+        "Sculpt_MouthWidth": "Mouth Width",
+        "Sculpt_Cheekbone": "Cheekbones",
+        "Sculpt_JawWidth": "Jaw Width",
+        "Sculpt_ChinLength": "Chin Length",
+        "Sculpt_ChinProjection": "Chin Depth",
+        "Sculpt_EarSize": "Ear Size",
+        "Expr_02_Squint": "Squint",
+        "EyeBlink": "Blink Both",
+        "EyeBlink_L": "Blink Left",
+        "EyeBlink_R": "Blink Right",
+        "Expr_BrowUp": "Brow Raise",
+        "Expr_BrowDown": "Brow Furrow"
+      };
+
+      const SWATCHES = {
+        "Hair_Tint_RGB":       ["#171515", "#2d231c", "#4c3322", "#72492b", "#8a2924", "#b5b1ab", "#e2dfd8"],
+        "SaltPepper_Tint_RGB": ["#5c5f66", "#878b94", "#b8bcc4", "#e3e6ed"],
+        "SkinTintRGB":         ["#fff5eb", "#f7e0cb", "#e6c3a3", "#cfa07a", "#ad7b55", "#7a5236"],
+        "IrisColor":           ["#3d2415", "#694524", "#2c4c63", "#3d6647", "#6f7780", "#8c2b27", "#b5913d"],
+        "ScleraColor":         ["#f2ede8", "#ede2d5", "#e8d8d8", "#d6ccc2"]
+      };
+
+      const PHYSIQUE_PRESETS = [
+        { label: "Base",   fat:  0.00, muscle: 0.00 },
+        { label: "Lean",   fat: -1.00, muscle: 0.00 },
+        { label: "Heroic", fat:  0.00, muscle: 1.00 },
+        { label: "Heavy",  fat:  1.00, muscle: 0.00 },
+        { label: "Bulky",  fat:  1.00, muscle: 1.00 }
+      ];
+
+      const FACE_ARCHETYPES = [
+        { id: "default",  label: "Default",       weights: {} },
+        { id: "easian",   label: "East Asian",    weights: { SubId_EARef_01: 0.65, SubId_EAStr_02: 0.35 } },
+        { id: "steppe",   label: "Steppe",        weights: { SubId_Steppe_01: 0.70, SubId_Steppe_03: 0.30 } },
+        { id: "med",      label: "Mediterranean", weights: { SubId_Med_01: 0.65, SubId_Med_03: 0.30 } },
+        { id: "north",    label: "Northern",      weights: { SubId_NEuro_01: 0.65, SubId_NEuro_04: 0.30 } },
+        { id: "martial",  label: "Rugged Master", weights: { SubId_Steppe_02: 0.45, SubId_EARef_03: 0.45, Face_Asymmetry: 0.25 } }
+      ];
+
+      const EXPRESSIONS = [
+        { id: "neutral",  label: "Neutral",    param: null },
+        { id: "stern",    label: "Stern",      param: "Expr_01_Stern" },
+        { id: "serene",   label: "Serene",     param: "Expr_03_Serene" },
+        { id: "smirk",    label: "Smirk",      param: "Expr_04_Smirk" },
+        { id: "smile",    label: "Smile",      param: "Expr_Smile" },
+        { id: "anger",    label: "Anger",      param: "Expr_Anger" },
+        { id: "scream",   label: "Battle Cry", param: "Expr_BattleScream" },
+        { id: "pain",     label: "Pain",       param: "Expr_Pain" },
+        { id: "surprise", label: "Surprise",   param: "Expr_Surprise" }
+      ];
+
+      const SCULPT_GROUPS = [
+        { title: "Eyes & Brow",  params: ["Sculpt_BrowRidge", "Sculpt_EyeSize", "Sculpt_EyeTilt", "Sculpt_EyeSpacing"] },
+        { title: "Nose",         params: ["Sculpt_NoseLength", "Sculpt_NoseWidth", "Sculpt_NoseBridge"] },
+        { title: "Mouth & Chin", params: ["Sculpt_LipFullness", "Sculpt_MouthWidth", "Sculpt_ChinLength", "Sculpt_ChinProjection"] },
+        { title: "Jaw & Ears",   params: ["Sculpt_JawWidth", "Sculpt_Cheekbone", "Sculpt_EarSize"] }
+      ];
+
+      let appState = null;
+      let activeMainTab = "outfit";
+      let skinSubTab = "complexion";   // complexion | eyes
+      let faceSubTab = "preset";       // preset | sculpt | expression
+      let activeArchetype = "default";
+      let activeExprId = "neutral";
+      let exprIntensity = 0.75;
+      let savedHeadOption = null;
+      let morphDrawerOpen = false;
+      let advFaceDrawerOpen = false;
+      let advExprDrawerOpen = false;
+      let advFaceSearch = "";
+      const sliderTimers = {};
+
+      function getBridge() {
+        return window.ue && window.ue.murim ? window.ue.murim : null;
+      }
+
+      async function callBridge(method, ...args) {
+        const b = getBridge();
+        if (!b || typeof b[method] !== "function") return null;
+        try {
+          const raw = await b[method](...args);
+          return typeof raw === "string" && raw.length ? JSON.parse(raw) : raw;
+        } catch (err) {
+          console.error("Bridge error", method, err);
+          return null;
+        }
+      }
+
+      function hexToRgba01(hex) {
+        const n = parseInt(hex.replace("#", ""), 16);
+        return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, 1.0];
+      }
+
+      function formatOptionName(opt) {
+        if (!opt || opt === "None") return "None";
+        return opt
+          .replace(/^Hair_MURIM_/i, "Murim Style ")
+          .replace(/^Beard_MURIM_WARRIOR_/i, "Warrior Beard ")
+          .replace(/^Beard_MURIM_/i, "Murim Beard ")
+          .replace(/^Mustache_MURIM_/i, "Mustache ")
+          .replace(/^Eyebrows_M_/i, "")
+          .replace(/_/g, " ")
+          .replace(/([a-z])([A-Z])/g, "$1 $2")
+          .replace(/\s+/g, " ")
+          .trim();
+      }
+
+      function updateSliderTrackBg(input) {
+        const min = parseFloat(input.min);
+        const max = parseFloat(input.max);
+        const val = parseFloat(input.value);
+        const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+        if (min < 0 && max > 0) {
+          const z = ((0 - min) / (max - min)) * 100;
+          const lo = Math.min(z, pct), hi = Math.max(z, pct);
+          input.style.background = `linear-gradient(90deg, rgba(255,255,255,0.11) ${lo}%, #c9a66b ${lo}%, #e5c88e ${hi}%, rgba(255,255,255,0.11) ${hi}%)`;
+        } else {
+          input.style.background = `linear-gradient(90deg, #c9a66b 0%, #e5c88e ${pct}%, rgba(255,255,255,0.11) ${pct}%)`;
+        }
+      }
+
+      function getCurrentMutableState() {
+        if (activeMainTab === "face") {
+          if (faceSubTab === "sculpt") return "Face Sculpt";
+          if (faceSubTab === "expression") return "Expression";
+          return "Face Shape";
+        }
+        const t = MAIN_TABS.find((x) => x.id === activeMainTab);
+        return t ? t.state : "Outfit";
+      }
+
+      function renderNavBar() {
+        const nav = document.getElementById("navBar");
+        nav.innerHTML = "";
+        MAIN_TABS.forEach((tab) => {
+          const btn = document.createElement("button");
+          btn.className = "nav-tab" + (tab.id === activeMainTab ? " active" : "");
+          btn.textContent = tab.label;
+          btn.onclick = async () => {
+            activeMainTab = tab.id;
+            renderNavBar();
+            renderBody();
+            await callBridge("switchstate", getCurrentMutableState());
+          };
+          nav.appendChild(btn);
+        });
+        const cur = MAIN_TABS.find((t) => t.id === activeMainTab);
+        document.getElementById("activeTabSubtitle").textContent = cur ? cur.sub : "";
+      }
+
+      // Contextual headgear hide strip for Hair / Skin / Face tabs
+      function createHeadgearStrip() {
+        const headP = appState && appState.params ? appState.params["Outfit_Head"] : null;
+        if (!headP) return null;
+        const isWearing = headP.value && headP.value !== "None";
+        if (!isWearing && !savedHeadOption) return null;
+
+        const strip = document.createElement("div");
+        strip.className = "context-strip";
+        strip.innerHTML = `<span>${isWearing ? "Headgear covers face & hair" : "Headgear hidden for preview"}</span>`;
+        const btn = document.createElement("button");
+        btn.className = "mini-pill" + (isWearing ? " active" : "");
+        btn.textContent = isWearing ? "Hide Hood" : "Restore Hood";
+        btn.onclick = async () => {
+          if (isWearing) {
+            savedHeadOption = headP.value;
+            const res = await callBridge("setenumparam", "Outfit_Head", "None");
+            if (res && res.ok) { headP.value = res.option; headP.selectedIndex = res.index; renderBody(); }
+          } else if (savedHeadOption) {
+            const target = savedHeadOption;
+            savedHeadOption = null;
+            const res = await callBridge("setenumparam", "Outfit_Head", target);
+            if (res && res.ok) { headP.value = res.option; headP.selectedIndex = res.index; renderBody(); }
+          }
+        };
+        strip.appendChild(btn);
+        return strip;
+      }
+
+      // Single-row clean infinite wrap-around selector (NO duplicate pills!)
+      function createCyclerRow(param, labelText) {
+        const item = document.createElement("div");
+        item.className = "cycler-item";
+        const opts = param.options || [];
+        const count = opts.length;
+        const idx = typeof param.selectedIndex === "number" ? param.selectedIndex : 0;
+        const curVal = opts[idx] || param.value || "None";
+
+        const meta = document.createElement("div");
+        meta.className = "cycler-meta";
+        const nameEl = document.createElement("span");
+        nameEl.className = "cycler-name";
+        nameEl.textContent = labelText || param.friendly || param.name;
+        const idxEl = document.createElement("span");
+        idxEl.className = "cycler-idx";
+        idxEl.textContent = `${idx + 1} / ${count}`;
+        meta.appendChild(nameEl);
+        meta.appendChild(idxEl);
+
+        const bar = document.createElement("div");
+        bar.className = "cycler-bar";
+
+        const prev = document.createElement("button");
+        prev.className = "cycle-btn";
+        prev.title = "Previous (loops infinitely)";
+        prev.innerHTML = "&#8249;";
+
+        const valEl = document.createElement("div");
+        valEl.className = "cycle-val" + (curVal === "None" ? " is-none" : "");
+        valEl.title = "Click to cycle next";
+        valEl.textContent = formatOptionName(curVal);
+
+        const next = document.createElement("button");
+        next.className = "cycle-btn";
+        next.title = "Next (loops infinitely)";
+        next.innerHTML = "&#8250;";
+
+        const applyRes = (res) => {
+          if (!res || !res.ok) return;
+          param.selectedIndex = res.index;
+          param.value = res.option;
+          idxEl.textContent = `${res.index + 1} / ${res.count}`;
+          valEl.textContent = formatOptionName(res.option);
+          valEl.className = "cycle-val" + (res.option === "None" ? " is-none" : "");
+        };
+
+        prev.onclick  = async () => applyRes(await callBridge("cycleenumparam", param.name, -1));
+        next.onclick  = async () => applyRes(await callBridge("cycleenumparam", param.name, +1));
+        valEl.onclick = async () => applyRes(await callBridge("cycleenumparam", param.name, +1));
+
+        bar.appendChild(prev);
+        bar.appendChild(valEl);
+        bar.appendChild(next);
+        item.appendChild(meta);
+        item.appendChild(bar);
+        return item;
+      }
+
+      function createSlider(param, customLabel, onCommitted) {
+        const wrap = document.createElement("div");
+        wrap.className = "slider-item";
+        const min = typeof param.min === "number" ? param.min : 0;
+        const max = typeof param.max === "number" ? param.max : 1;
+        const cur = typeof param.value === "number" ? param.value : 0;
+        const def = typeof param.default === "number" ? param.default : 0;
+
+        const head = document.createElement("div");
+        head.className = "slider-head";
+        const lbl = document.createElement("span");
+        lbl.className = "slider-name";
+        lbl.textContent = customLabel || FRIENDLY_NAMES[param.name] || param.friendly || param.name;
+        const val = document.createElement("span");
+        val.className = "slider-val";
+        val.textContent = cur.toFixed(2);
+        head.appendChild(lbl);
+        head.appendChild(val);
+
+        const input = document.createElement("input");
+        input.type = "range";
+        input.className = "murim-range";
+        input.min = String(min);
+        input.max = String(max);
+        input.step = "0.01";
+        input.value = String(cur);
+        updateSliderTrackBg(input);
+
+        const commit = (v, immediate) => {
+          param.value = v;
+          val.textContent = v.toFixed(2);
+          updateSliderTrackBg(input);
+          if (sliderTimers[param.name]) clearTimeout(sliderTimers[param.name]);
+          const run = async () => {
+            const res = await callBridge("setfloatparam", param.name, v);
+            if (onCommitted) onCommitted(res, v);
+          };
+          if (immediate) run();
+          else sliderTimers[param.name] = setTimeout(run, 35);
+        };
+
+        input.oninput = () => commit(parseFloat(input.value), false);
+        input.onchange = () => commit(parseFloat(input.value), true);
+        input.ondblclick = () => { input.value = String(def); commit(def, true); };
+
+        wrap.appendChild(head);
+        wrap.appendChild(input);
+        return { wrap, input, val };
+      }
+
+      function createColorRow(param, labelText) {
+        const row = document.createElement("div");
+        row.className = "color-row";
+
+        const head = document.createElement("div");
+        head.className = "color-head";
+        const lbl = document.createElement("span");
+        lbl.className = "slider-name";
+        lbl.textContent = labelText || param.friendly || param.name;
+        const hexLbl = document.createElement("span");
+        hexLbl.className = "slider-val";
+        hexLbl.textContent = (param.hex || "#FFFFFF").toUpperCase();
+        head.appendChild(lbl);
+        head.appendChild(hexLbl);
+
+        const bar = document.createElement("div");
+        bar.className = "swatch-bar";
+
+        const picker = document.createElement("input");
+        picker.type = "color";
+        picker.className = "murim-color";
+        picker.value = param.hex || "#ffffff";
+
+        const applyHex = async (hex) => {
+          param.hex = hex;
+          picker.value = hex;
+          hexLbl.textContent = hex.toUpperCase();
+          const [r, g, b, a] = hexToRgba01(hex);
+          await callBridge("setcolorparam", param.name, r, g, b, a);
+        };
+
+        picker.oninput = () => applyHex(picker.value);
+
+        (SWATCHES[param.name] || []).forEach((hex) => {
+          const sw = document.createElement("div");
+          sw.className = "swatch";
+          sw.style.background = hex;
+          sw.title = hex;
+          sw.onclick = () => applyHex(hex);
+          bar.appendChild(sw);
+        });
+        bar.appendChild(picker);
+
+        row.appendChild(head);
+        row.appendChild(bar);
+        return row;
+      }
+
+      // ---- TAB 1: OUTFIT (Zero scroll, zero duplicate buttons!) ----
+      function renderOutfit(container) {
+        const presetSec = document.createElement("div");
+        presetSec.className = "section";
+        presetSec.innerHTML = `<div class="section-head"><span class="section-label">Quick Loadout</span></div>`;
+        const grid = document.createElement("div");
+        grid.className = "btn-grid cols-5";
+        [
+          { id: "full",      label: "Full" },
+          { id: "no_hood",   label: "No Hood" },
+          { id: "bare_legs", label: "No Pants" },
+          { id: "shirtless", label: "Shirtless" },
+          { id: "undress",   label: "Base" }
+        ].forEach((pr) => {
+          const b = document.createElement("button");
+          b.className = "m-btn";
+          b.textContent = pr.label;
+          b.onclick = async () => {
+            const full = await callBridge("applyoutfitpreset", pr.id);
+            if (full && full.ready) { appState = full; renderBody(); }
+          };
+          grid.appendChild(b);
+        });
+        presetSec.appendChild(grid);
+        container.appendChild(presetSec);
+
+        const slotsSec = document.createElement("div");
+        slotsSec.className = "section";
+        slotsSec.innerHTML = `<div class="section-head"><span class="section-label">Garment Slots</span><span class="panel-subtitle">Infinite Loop &lsaquo; &rsaquo;</span></div>`;
+        OUTFIT_SLOTS.forEach((s) => {
+          const p = appState.params[s.param];
+          if (p) slotsSec.appendChild(createCyclerRow(p, s.label));
+        });
+        container.appendChild(slotsSec);
+      }
+
+      // ---- TAB 2: BODY (2D Matrix + Presets + Dual Sliders + Collapsible Dev Morphs) ----
+      function renderBodyTab(container) {
+        const phys = appState.physique || { fat: 0, muscle: 0, weights: {} };
+        const fatP = appState.params["PhysiqueFat"] || { name: "PhysiqueFat", min: -1, max: 1, value: phys.fat, default: 0 };
+        const musP = appState.params["PhysiqueMuscle"] || { name: "PhysiqueMuscle", min: 0, max: 1, value: phys.muscle, default: 0 };
+
+        const matSec = document.createElement("div");
+        matSec.className = "section";
+        matSec.innerHTML = `
+          <div class="section-head">
+            <span class="section-label">Physique Matrix</span>
+            <span class="pill-badge" id="physBadge">Fat ${phys.fat >= 0 ? "+" : ""}${phys.fat.toFixed(2)} · Mus ${phys.muscle.toFixed(2)}</span>
+          </div>`;
+
+        const pad = document.createElement("div");
+        pad.className = "physique-pad";
+        pad.innerHTML = `
+          <span class="pad-corner tl">Lean Athletic</span>
+          <span class="pad-corner tr">Bulky Titan</span>
+          <span class="pad-corner bl">Lean / Skinny</span>
+          <span class="pad-corner br">Heavy / Fat</span>
+          <div class="pad-reticle" id="padReticle"></div>`;
+        matSec.appendChild(pad);
+
+        const presetsRow = document.createElement("div");
+        presetsRow.className = "btn-grid cols-5";
+        matSec.appendChild(presetsRow);
+        container.appendChild(matSec);
+
+        const slSec = document.createElement("div");
+        slSec.className = "section";
+        slSec.innerHTML = `<div class="section-head"><span class="section-label">Fine Adjustment</span></div>`;
+
+        const reticle = pad.querySelector("#padReticle");
+        const badge = matSec.querySelector("#physBadge");
+
+        // Collapsible Dev Morph Breakdown
+        const drawer = document.createElement("div");
+        drawer.className = "drawer" + (morphDrawerOpen ? "" : " is-closed");
+        drawer.innerHTML = `
+          <div class="drawer-head"><span>Active Morph Weights (Dev)</span><span>${morphDrawerOpen ? "−" : "+"}</span></div>
+          <div class="drawer-body" id="morphBars"></div>`;
+        drawer.firstElementChild.onclick = () => {
+          morphDrawerOpen = !morphDrawerOpen;
+          drawer.classList.toggle("is-closed", !morphDrawerOpen);
+          drawer.firstElementChild.lastElementChild.textContent = morphDrawerOpen ? "−" : "+";
+        };
+
+        function renderMorphBars(w) {
+          const el = drawer.querySelector("#morphBars");
+          const rows = [
+            ["Skinny",    w.skinny || 0],
+            ["Heroic",    w.heroic || 0],
+            ["Fat",       w.fat || 0],
+            ["Bulky",     w.bulky || 0],
+            ["MuscleDef", w.muscleDef || 0]
+          ];
+          el.innerHTML = rows.map(([k, v]) => `
+            <div class="morph-bar-row">
+              <span style="color:var(--text-secondary)">${k}</span>
+              <div class="morph-bar-track"><div class="morph-bar-fill" style="width:${Math.min(100, v * 100).toFixed(1)}%"></div></div>
+              <span class="slider-val">${v.toFixed(2)}</span>
+            </div>`).join("");
+        }
+
+        function syncVisuals(fat, muscle, weights) {
+          reticle.style.left = `${((fat + 1.0) / 2.0) * 100}%`;
+          reticle.style.top  = `${(1.0 - muscle) * 100}%`;
+          badge.textContent  = `Fat ${fat >= 0 ? "+" : ""}${fat.toFixed(2)} · Mus ${muscle.toFixed(2)}`;
+          if (weights) renderMorphBars(weights);
+        }
+
+        const fatSl = createSlider(fatP, "Body Fat (-1 Lean ↔ +1 Heavy)", (res) => {
+          if (res && res.physique) {
+            appState.physique = res.physique;
+            syncVisuals(res.physique.fat, res.physique.muscle, res.physique.weights);
+          }
+        });
+        const musSl = createSlider(musP, "Muscle Mass (0 Base → 1 Peak)", (res) => {
+          if (res && res.physique) {
+            appState.physique = res.physique;
+            syncVisuals(res.physique.fat, res.physique.muscle, res.physique.weights);
+          }
+        });
+
+        slSec.appendChild(fatSl.wrap);
+        slSec.appendChild(musSl.wrap);
+        container.appendChild(slSec);
+        container.appendChild(drawer);
+
+        let padTimer = null;
+        const applyPhys = (fat, muscle, immediate) => {
+          fat = Math.max(-1, Math.min(1, fat));
+          muscle = Math.max(0, Math.min(1, muscle));
+          fatP.value = fat; musP.value = muscle;
+          fatSl.input.value = String(fat); fatSl.val.textContent = fat.toFixed(2); updateSliderTrackBg(fatSl.input);
+          musSl.input.value = String(muscle); musSl.val.textContent = muscle.toFixed(2); updateSliderTrackBg(musSl.input);
+          syncVisuals(fat, muscle, null);
+
+          if (padTimer) clearTimeout(padTimer);
+          const run = async () => {
+            const res = await callBridge("setphysique", fat, muscle);
+            if (res && res.physique) {
+              appState.physique = res.physique;
+              syncVisuals(res.physique.fat, res.physique.muscle, res.physique.weights);
+            }
+          };
+          if (immediate) run();
+          else padTimer = setTimeout(run, 35);
+        };
+
+        PHYSIQUE_PRESETS.forEach((pr) => {
+          const b = document.createElement("button");
+          b.className = "m-btn";
+          b.textContent = pr.label;
+          b.onclick = () => applyPhys(pr.fat, pr.muscle, true);
+          presetsRow.appendChild(b);
+        });
+
+        let dragging = false;
+        const fromPtr = (ev, imm) => {
+          const r = pad.getBoundingClientRect();
+          const nx = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
+          const ny = Math.max(0, Math.min(1, (ev.clientY - r.top) / r.height));
+          applyPhys(nx * 2.0 - 1.0, 1.0 - ny, imm);
+        };
+        pad.onpointerdown = (e) => { dragging = true; pad.setPointerCapture(e.pointerId); fromPtr(e, false); };
+        pad.onpointermove = (e) => { if (dragging) fromPtr(e, false); };
+        pad.onpointerup   = (e) => { if (dragging) { dragging = false; fromPtr(e, true); } };
+
+        syncVisuals(phys.fat || 0, phys.muscle || 0, phys.weights || {});
+      }
+
+      // ---- TAB 3: HAIR & BEARD ----
+      function renderHairTab(container) {
+        const strip = createHeadgearStrip();
+        if (strip) container.appendChild(strip);
+
+        const stylesSec = document.createElement("div");
+        stylesSec.className = "section";
+        stylesSec.innerHTML = `<div class="section-head"><span class="section-label">Styles</span></div>`;
+        GROOM_SLOTS.forEach((s) => {
+          const p = appState.params[s.param];
+          if (p) stylesSec.appendChild(createCyclerRow(p, s.label));
+        });
+        container.appendChild(stylesSec);
+
+        const colSec = document.createElement("div");
+        colSec.className = "section";
+        colSec.innerHTML = `<div class="section-head"><span class="section-label">Color &amp; Aging</span></div>`;
+        if (appState.params["Hair_Tint_RGB"]) colSec.appendChild(createColorRow(appState.params["Hair_Tint_RGB"], "Hair Color"));
+        if (appState.params["SaltPepper_Mix"]) colSec.appendChild(createSlider(appState.params["SaltPepper_Mix"], "Salt & Pepper").wrap);
+        if (appState.params["SaltPepper_Tint_RGB"]) colSec.appendChild(createColorRow(appState.params["SaltPepper_Tint_RGB"], "Gray Tint"));
+        container.appendChild(colSec);
+      }
+
+      // ---- TAB 4: SKIN & EYES (Sub-tabs: Complexion | Eyes) ----
+      function renderSkinTab(container) {
+        const strip = createHeadgearStrip();
+        if (strip) container.appendChild(strip);
+
+        const subBar = document.createElement("div");
+        subBar.className = "subtab-bar";
+        [
+          { id: "complexion", label: "Complexion" },
+          { id: "eyes",       label: "Eyes" }
+        ].forEach((st) => {
+          const b = document.createElement("button");
+          b.className = "subtab-btn" + (skinSubTab === st.id ? " active" : "");
+          b.textContent = st.label;
+          b.onclick = () => { skinSubTab = st.id; renderBody(); };
+          subBar.appendChild(b);
+        });
+        container.appendChild(subBar);
+
+        if (skinSubTab === "complexion") {
+          const sec = document.createElement("div");
+          sec.className = "section";
+          if (appState.params["SkinTintRGB"]) sec.appendChild(createColorRow(appState.params["SkinTintRGB"], "Skin Tone"));
+          const grid = document.createElement("div");
+          grid.className = "slider-grid-2";
+          ["Melanin", "AgeWeight", "AgeNormalStrength", "SkinRoughness", "ScarIntensity", "StubbleIntensity"].forEach((pn) => {
+            if (appState.params[pn]) grid.appendChild(createSlider(appState.params[pn]).wrap);
+          });
+          sec.appendChild(grid);
+          container.appendChild(sec);
+        } else {
+          const sec = document.createElement("div");
+          sec.className = "section";
+          if (appState.params["IrisColor"]) sec.appendChild(createColorRow(appState.params["IrisColor"], "Iris Color"));
+          if (appState.params["ScleraColor"]) sec.appendChild(createColorRow(appState.params["ScleraColor"], "Sclera Tint"));
+          const grid = document.createElement("div");
+          grid.className = "slider-grid-2";
+          ["IrisRadiusUV", "PupilScale", "LimbalRing", "ScleraWear"].forEach((pn) => {
+            if (appState.params[pn]) grid.appendChild(createSlider(appState.params[pn]).wrap);
+          });
+          sec.appendChild(grid);
+          container.appendChild(sec);
+        }
+      }
+
+      // ---- TAB 5: FACE (Sub-tabs: Preset | Sculpt | Expression) ----
+      function renderFaceTab(container) {
+        const strip = createHeadgearStrip();
+        if (strip) container.appendChild(strip);
+
+        const subBar = document.createElement("div");
+        subBar.className = "subtab-bar";
+        [
+          { id: "preset",     label: "Preset",     state: "Face Shape" },
+          { id: "sculpt",     label: "Sculpt",     state: "Face Sculpt" },
+          { id: "expression", label: "Expression", state: "Expression" }
+        ].forEach((st) => {
+          const b = document.createElement("button");
+          b.className = "subtab-btn" + (faceSubTab === st.id ? " active" : "");
+          b.textContent = st.label;
+          b.onclick = async () => {
+            faceSubTab = st.id;
+            renderBody();
+            await callBridge("switchstate", st.state);
+          };
+          subBar.appendChild(b);
+        });
+        container.appendChild(subBar);
+
+        if (faceSubTab === "preset") {
+          renderFacePresetSub(container);
+        } else if (faceSubTab === "sculpt") {
+          renderFaceSculptSub(container);
+        } else {
+          renderFaceExpressionSub(container);
+        }
+      }
+
+      function renderFacePresetSub(container) {
+        const archSec = document.createElement("div");
+        archSec.className = "section";
+        archSec.innerHTML = `<div class="section-head"><span class="section-label">Heritage Archetype</span></div>`;
+        const grid = document.createElement("div");
+        grid.className = "btn-grid cols-2";
+        FACE_ARCHETYPES.forEach((arch) => {
+          const b = document.createElement("button");
+          b.className = "m-btn" + (activeArchetype === arch.id ? " active" : "");
+          b.textContent = arch.label;
+          b.onclick = async () => {
+            activeArchetype = arch.id;
+            const full = await callBridge("resetstateparams", "Face Shape");
+            if (full && full.ready) appState = full;
+            for (const [pn, val] of Object.entries(arch.weights)) {
+              await callBridge("setfloatparam", pn, val);
+              if (appState.params[pn]) appState.params[pn].value = val;
+            }
+            renderBody();
+          };
+          grid.appendChild(b);
+        });
+        archSec.appendChild(grid);
+        container.appendChild(archSec);
+
+        // Key primary facial fullness sliders
+        const primSec = document.createElement("div");
+        primSec.className = "section";
+        primSec.innerHTML = `<div class="section-head"><span class="section-label">Facial Volume</span></div>`;
+        const pGrid = document.createElement("div");
+        pGrid.className = "slider-grid-2";
+        ["Face_Fat", "Face_Gaunt", "Face_Asymmetry", "Face_Layer1_Mix"].forEach((pn) => {
+          if (appState.params[pn]) pGrid.appendChild(createSlider(appState.params[pn]).wrap);
+        });
+        primSec.appendChild(pGrid);
+        container.appendChild(primSec);
+
+        // Collapsible Advanced 44-slider Heritage & Scan Mix drawer
+        const faceStateObj = (appState.states || []).find((s) => s.name === "Face Shape");
+        const advParams = ((faceStateObj && faceStateObj.params) || [])
+          .filter((pn) => pn.startsWith("SubId_") || pn.startsWith("Scan_"))
+          .map((pn) => appState.params[pn])
+          .filter(Boolean);
+
+        const drawer = document.createElement("div");
+        drawer.className = "drawer" + (advFaceDrawerOpen ? "" : " is-closed");
+        drawer.innerHTML = `<div class="drawer-head"><span>Advanced Blend Mix (${advParams.length})</span><span>${advFaceDrawerOpen ? "−" : "+"}</span></div>`;
+        const dBody = document.createElement("div");
+        dBody.className = "drawer-body";
+
+        drawer.firstElementChild.onclick = () => {
+          advFaceDrawerOpen = !advFaceDrawerOpen;
+          drawer.classList.toggle("is-closed", !advFaceDrawerOpen);
+          drawer.firstElementChild.lastElementChild.textContent = advFaceDrawerOpen ? "−" : "+";
+        };
+
+        const search = document.createElement("input");
+        search.type = "text";
+        search.className = "search-box";
+        search.placeholder = "Filter blends (e.g. Steppe, EARef, Scan)...";
+        search.value = advFaceSearch;
+        search.oninput = () => {
+          advFaceSearch = search.value.trim().toLowerCase();
+          renderBody();
+          const again = container.querySelector(".search-box");
+          if (again) { again.focus(); again.selectionStart = again.selectionEnd = again.value.length; }
+        };
+        dBody.appendChild(search);
+
+        const sGrid = document.createElement("div");
+        sGrid.className = "slider-grid-2";
+        advParams
+          .filter((p) => !advFaceSearch || p.name.toLowerCase().includes(advFaceSearch))
+          .forEach((p) => {
+            const cleanLbl = p.name.replace(/^SubId_/, "").replace(/^Scan_/, "Scan ").replace(/_/g, " ");
+            sGrid.appendChild(createSlider(p, cleanLbl).wrap);
+          });
+        dBody.appendChild(sGrid);
+        drawer.appendChild(dBody);
+        container.appendChild(drawer);
+      }
+
+      function renderFaceSculptSub(container) {
+        SCULPT_GROUPS.forEach((grp) => {
+          const sec = document.createElement("div");
+          sec.className = "section";
+          sec.innerHTML = `<div class="section-head"><span class="section-label">${grp.title}</span></div>`;
+          const grid = document.createElement("div");
+          grid.className = "slider-grid-2";
+          grp.params.forEach((pn) => {
+            if (appState.params[pn]) grid.appendChild(createSlider(appState.params[pn]).wrap);
+          });
+          sec.appendChild(grid);
+          container.appendChild(sec);
+        });
+      }
+
+      function renderFaceExpressionSub(container) {
+        const expSec = document.createElement("div");
+        expSec.className = "section";
+        expSec.innerHTML = `<div class="section-head"><span class="section-label">Expression Preset</span></div>`;
+        const grid = document.createElement("div");
+        grid.className = "btn-grid cols-3";
+
+        const applyExpression = async (exprId, intensity) => {
+          activeExprId = exprId;
+          exprIntensity = intensity;
+          for (const e of EXPRESSIONS) {
+            if (e.param && appState.params[e.param]) {
+              const target = (e.id === exprId) ? intensity : 0.0;
+              appState.params[e.param].value = target;
+              await callBridge("setfloatparam", e.param, target);
+            }
+          }
+        };
+
+        EXPRESSIONS.forEach((e) => {
+          const b = document.createElement("button");
+          b.className = "m-btn" + (activeExprId === e.id ? " active" : "");
+          b.textContent = e.label;
+          b.onclick = async () => {
+            await applyExpression(e.id, e.id === "neutral" ? 0.0 : Math.max(0.2, exprIntensity));
+            renderBody();
+          };
+          grid.appendChild(b);
+        });
+        expSec.appendChild(grid);
+
+        // Single clean Expression Intensity slider
+        const intItem = document.createElement("div");
+        intItem.className = "slider-item";
+        intItem.style.marginTop = "4px";
+        intItem.innerHTML = `
+          <div class="slider-head">
+            <span class="slider-name">Expression Intensity</span>
+            <span class="slider-val" id="exprIntVal">${exprIntensity.toFixed(2)}</span>
+          </div>`;
+        const intInput = document.createElement("input");
+        intInput.type = "range";
+        intInput.className = "murim-range";
+        intInput.min = "0"; intInput.max = "1"; intInput.step = "0.01";
+        intInput.value = String(activeExprId === "neutral" ? 0 : exprIntensity);
+        updateSliderTrackBg(intInput);
+        let expTimer = null;
+        intInput.oninput = () => {
+          const v = parseFloat(intInput.value);
+          exprIntensity = v;
+          intItem.querySelector("#exprIntVal").textContent = v.toFixed(2);
+          updateSliderTrackBg(intInput);
+          const cur = EXPRESSIONS.find((x) => x.id === activeExprId);
+          if (cur && cur.param) {
+            if (expTimer) clearTimeout(expTimer);
+            expTimer = setTimeout(() => callBridge("setfloatparam", cur.param, v), 35);
+          }
+        };
+        intItem.appendChild(intInput);
+        expSec.appendChild(intItem);
+        container.appendChild(expSec);
+
+        // Collapsible Fine Eye & Brow micro-controls
+        const drawer = document.createElement("div");
+        drawer.className = "drawer" + (advExprDrawerOpen ? "" : " is-closed");
+        drawer.innerHTML = `<div class="drawer-head"><span>Fine Eye &amp; Brow Controls</span><span>${advExprDrawerOpen ? "−" : "+"}</span></div>`;
+        const dBody = document.createElement("div");
+        dBody.className = "drawer-body";
+        drawer.firstElementChild.onclick = () => {
+          advExprDrawerOpen = !advExprDrawerOpen;
+          drawer.classList.toggle("is-closed", !advExprDrawerOpen);
+          drawer.firstElementChild.lastElementChild.textContent = advExprDrawerOpen ? "−" : "+";
+        };
+        const mGrid = document.createElement("div");
+        mGrid.className = "slider-grid-2";
+        ["Expr_02_Squint", "EyeBlink", "EyeBlink_L", "EyeBlink_R", "Expr_BrowUp", "Expr_BrowDown"].forEach((pn) => {
+          if (appState.params[pn]) mGrid.appendChild(createSlider(appState.params[pn]).wrap);
+        });
+        dBody.appendChild(mGrid);
+        drawer.appendChild(dBody);
+        container.appendChild(drawer);
+      }
+
+      function renderBody() {
+        const body = document.getElementById("contentBody");
+        body.innerHTML = "";
+        if (!appState || !appState.ready) {
+          body.innerHTML = `<div class="panel-subtitle">Waiting for character instance...</div>`;
+          return;
+        }
+        if (activeMainTab === "outfit") renderOutfit(body);
+        else if (activeMainTab === "body") renderBodyTab(body);
+        else if (activeMainTab === "hair") renderHairTab(body);
+        else if (activeMainTab === "skin") renderSkinTab(body);
+        else if (activeMainTab === "face") renderFaceTab(body);
+      }
+
+      function setCollapsed(isCol, notifyCpp) {
+        document.body.classList.toggle("is-collapsed", isCol);
+        if (notifyCpp) callBridge("setleftpanelcollapsed", isCol);
+      }
+
+      document.getElementById("btnCollapseLeft").onclick = () => setCollapsed(true, true);
+      document.getElementById("collapsedDock").onclick   = () => setCollapsed(false, true);
+      document.getElementById("btnConfirm").onclick      = () => callBridge("confirmcharacter");
+
+      document.getElementById("btnResetTab").onclick = async () => {
+        const stName = getCurrentMutableState();
+        const full = await callBridge("resetstateparams", stName);
+        if (full && full.ready) {
+          appState = full;
+          if (stName === "Face Shape") activeArchetype = "default";
+          if (stName === "Expression") activeExprId = "neutral";
+          renderBody();
+        }
+      };
+
+      document.getElementById("btnRandomize").onclick = async () => {
+        const full = await callBridge("randomizestate", getCurrentMutableState());
+        if (full && full.ready) { appState = full; renderBody(); }
+      };
+
+      window.onMurimCollapseSync = (leftCol) => setCollapsed(!!leftCol, false);
+
+      function mapCoStateToTab(coState) {
+        if (coState === "Body")         { activeMainTab = "body"; }
+        else if (coState === "Hair & Beard") { activeMainTab = "hair"; }
+        else if (coState === "Skin & Eyes")  { activeMainTab = "skin"; }
+        else if (coState === "Face Shape")   { activeMainTab = "face"; faceSubTab = "preset"; }
+        else if (coState === "Face Sculpt")  { activeMainTab = "face"; faceSubTab = "sculpt"; }
+        else if (coState === "Expression")   { activeMainTab = "face"; faceSubTab = "expression"; }
+        else                                 { activeMainTab = "outfit"; }
+      }
+
+      async function boot() {
+        for (let i = 0; i < 30; i++) {
+          const data = await callBridge("getfullstatejson");
+          if (data && data.ready) {
+            appState = data;
+            if (data.currentState) mapCoStateToTab(data.currentState);
+            renderNavBar();
+            renderBody();
+            return;
+          }
+          await new Promise((r) => setTimeout(r, 200));
+        }
+      }
+
+      boot();
+    })();
+  </script>
+</body>
+</html>

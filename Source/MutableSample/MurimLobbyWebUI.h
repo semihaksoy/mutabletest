@@ -1,0 +1,273 @@
+// Copyright MurimSim. WebBrowserWidget (HTML/CSS/JS) Character Creator & Refactored Studio Panel.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "UObject/Object.h"
+#include "MurimLobbyWebUI.generated.h"
+
+class AActor;
+class SBox;
+class SWebBrowser;
+class SWidget;
+class UAnimSequence;
+class UCustomizableObjectInstance;
+class UCustomizableSkeletalComponent;
+class UMurimLobbyWebUISubsystem;
+class USkeletalMeshComponent;
+class UUserWidget;
+
+/**
+ * Animation entry shown in the refactored right-hand Studio panel.
+ */
+struct FMurimStudioAnimEntry
+{
+	int32 Index = 0;
+	FString Id;
+	FString DisplayName;
+	FString Category;
+	FString AssetPath;
+};
+
+/**
+ * UObject bridge exposed to JavaScript inside both WebBrowser panels as `window.ue.murim`.
+ * Note: UE's WebBrowser JS bridge lowercases all UFUNCTION names automatically.
+ */
+UCLASS()
+class MUTABLESAMPLE_API UMurimLobbyUIBridge : public UObject
+{
+	GENERATED_BODY()
+
+public:
+	void Initialize(UMurimLobbyWebUISubsystem* InOwner);
+
+	// --- Initial State & Synchronization ---
+
+	/** Returns full JSON snapshot of Mutable states, parameters, physique weights, and studio status. */
+	UFUNCTION()
+	FString GetFullStateJson();
+
+	/** Returns lightweight studio animation/physics telemetry JSON for live timeline scrubbing. */
+	UFUNCTION()
+	FString GetStudioStatusJson();
+
+	// --- Left Panel: Character Creator & Mutable Parameters ---
+
+	/** Switches active Mutable state tab and updates camera framing socket cleanly. */
+	UFUNCTION()
+	FString SwitchState(const FString& StateName);
+
+	/**
+	 * Infinite wrap-around enum cycler: Delta = +1 or -1 wraps seamlessly from last -> 0 and 0 -> last.
+	 * Returns JSON { ok, param, index, count, option }.
+	 */
+	UFUNCTION()
+	FString CycleEnumParam(const FString& ParamName, int32 Delta);
+
+	/** Directly selects an enum option by name. Returns JSON { ok, param, index, count, option }. */
+	UFUNCTION()
+	FString SetEnumParam(const FString& ParamName, const FString& OptionName);
+
+	/** Sets a float parameter (clamped to UI metadata min/max). Returns JSON with updated physique breakdown if applicable. */
+	UFUNCTION()
+	FString SetFloatParam(const FString& ParamName, float Value);
+
+	/** Atomically sets 2-stat physique (PhysiqueFat in [-1,1], PhysiqueMuscle in [0,1]). */
+	UFUNCTION()
+	FString SetPhysique(float PhysiqueFat, float PhysiqueMuscle);
+
+	/** Sets a color parameter from sRGB [0..1] channels (converted to linear for UE Mutable materials). */
+	UFUNCTION()
+	FString SetColorParam(const FString& ParamName, float R, float G, float B, float A);
+
+	/** Sets a boolean parameter. */
+	UFUNCTION()
+	FString SetBoolParam(const FString& ParamName, bool bValue);
+
+	/** Applies a quick outfit combo preset: full, bare_legs, shirtless, undress. */
+	UFUNCTION()
+	FString ApplyOutfitPreset(const FString& PresetId);
+
+	/** Resets all parameters belonging to StateName back to CO defaults. */
+	UFUNCTION()
+	FString ResetStateParams(const FString& StateName);
+
+	/** Resets all character customization parameters to defaults. */
+	UFUNCTION()
+	FString ResetAllParams();
+
+	/** Tastefully randomizes parameters within the current state tab. */
+	UFUNCTION()
+	FString RandomizeState(const FString& StateName);
+
+	// --- Right Panel: Refactored Animation, Cloth Physics, Camera & 3D Audit Studio ---
+
+	/** Selects animation by index (0 = A-Pose). Optionally starts playback immediately. */
+	UFUNCTION()
+	FString SelectAnimation(int32 AnimIndex, bool bAutoPlay);
+
+	UFUNCTION()
+	FString PlayAnimation();
+
+	UFUNCTION()
+	FString PauseAnimation();
+
+	UFUNCTION()
+	FString StopAnimation();
+
+	UFUNCTION()
+	FString ResetToAPose();
+
+	/** Scrubs active animation to normalized time [0..1] and pauses cleanly for frame inspection. */
+	UFUNCTION()
+	FString ScrubAnimation(float NormalizedTime);
+
+	/** Sets playback speed multiplier (0.25 .. 2.0). */
+	UFUNCTION()
+	FString SetAnimSpeed(float Speed);
+
+	UFUNCTION()
+	FString SetClothEnabled(bool bEnabled);
+
+	UFUNCTION()
+	FString SetCapPhysicsEnabled(bool bEnabled);
+
+	UFUNCTION()
+	FString SetDrawCapsules(bool bEnabled);
+
+	UFUNCTION()
+	FString SetBackstopEnabled(bool bEnabled);
+
+	/** Camera & character turn presets: front, side_l, side_r, back, body, head, reset. */
+	UFUNCTION()
+	FString SetCameraPreset(const FString& PresetName);
+
+	/** Runs native C++ 3D Clothing & Capsule QA Auditor live on current character pose. */
+	UFUNCTION()
+	FString RunQuick3DAudit(bool bDrawMarkers);
+
+	UFUNCTION()
+	FString ClearAuditMarkers();
+
+	// --- Layout & Utility ---
+
+	UFUNCTION()
+	void SetLeftPanelCollapsed(bool bCollapsed);
+
+	UFUNCTION()
+	void SetRightPanelCollapsed(bool bCollapsed);
+
+	UFUNCTION()
+	void ReloadWebUI();
+
+	UFUNCTION()
+	void ConfirmCharacter();
+
+private:
+	UPROPERTY()
+	TObjectPtr<UMurimLobbyWebUISubsystem> OwnerSubsystem;
+};
+
+/**
+ * WorldSubsystem that automatically mounts the MurimSim HTML/CSS WebBrowser UI on Lvl_MurimLobby
+ * (leaving the center 3D viewport completely open for LobbyPawn right-click orbit & scroll zoom)
+ * and suppresses the legacy MutableSample BasicMenu / HUD / DGGUI visuals.
+ */
+UCLASS()
+class MUTABLESAMPLE_API UMurimLobbyWebUISubsystem : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
+	virtual void Deinitialize() override;
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
+
+	void SetLeftPanelCollapsed(bool bCollapsed);
+	void SetRightPanelCollapsed(bool bCollapsed);
+	void ReloadBrowsers();
+	void SetLegacyUIVisible(bool bVisible);
+
+	// Internal accessors for UMurimLobbyUIBridge
+	AActor* ResolveCharacterActor();
+	USkeletalMeshComponent* ResolveBodyMeshComponent();
+	UCustomizableSkeletalComponent* ResolveCustomizableComponent();
+	UCustomizableObjectInstance* ResolveCOInstance();
+	UUserWidget* FindLegacyWidgetByPrefix(const FString& ClassOrNameToken);
+
+	const TArray<FMurimStudioAnimEntry>& GetStudioAnimations() const { return StudioAnims; }
+	int32 GetCurrentAnimIndex() const { return CurrentAnimIndex; }
+	bool IsAnimPlaying() const { return bAnimPlaying; }
+	bool IsAnimPaused() const { return bAnimPaused; }
+	float GetAnimSpeed() const { return AnimSpeed; }
+	bool IsClothEnabled() const { return bClothEnabled; }
+	bool IsCapPhysicsEnabled() const { return bCapPhysicsEnabled; }
+	bool IsDrawCapsules() const { return bDrawCapsules; }
+	bool IsBackstopEnabled() const { return bBackstopEnabled; }
+	bool IsLeftCollapsed() const { return bLeftCollapsed; }
+	bool IsRightCollapsed() const { return bRightCollapsed; }
+	const FString& GetCurrentCameraPreset() const { return CurrentCamPreset; }
+	float GetInitialCharacterYaw() const { return InitialCharYaw; }
+
+	void SetAnimState(int32 InIndex, bool bInPlaying, bool bInPaused, float InSpeed);
+	void SetClothToggleState(bool bInCloth, bool bInCapPhys, bool bInDrawCaps, bool bInBackstop);
+	void SetCurrentCameraPreset(const FString& InPreset) { CurrentCamPreset = InPreset; }
+
+	/** Smoothly triggers DGGUI state camera transition while keeping DGGUI invisible. */
+	void SyncLegacyStateCamera(const FString& StateName);
+
+	/** Executes a JS notification on both browser panels safely. */
+	void BroadcastJsEvent(const FString& JsCode);
+
+private:
+	void TryActivateOnLobbyWorld();
+	void MountWebOverlay();
+	void UnmountWebOverlay();
+	void SuppressLegacyWidgets();
+	void ApplyInitialCameraZoom(UUserWidget* Dggui);
+	bool IsMurimLobbyWorld() const;
+	void PopulateStudioAnimations();
+	FString BuildHtmlFileUrl(const FString& RelativeFilename) const;
+
+	bool bLobbyDetected = false;
+	bool bOverlayMounted = false;
+	bool bAppliedInitialCamZoom = false;
+	float StartupElapsedSec = 0.0f;
+	float LegacySuppressAccum = 0.0f;
+
+	bool bLeftCollapsed = false;
+	bool bRightCollapsed = false;
+
+	// Studio state
+	TArray<FMurimStudioAnimEntry> StudioAnims;
+	int32 CurrentAnimIndex = 0;
+	bool bAnimPlaying = false;
+	bool bAnimPaused = false;
+	float AnimSpeed = 1.0f;
+	float LastPolledAnimPos = -1.0f;
+
+	bool bClothEnabled = true;
+	bool bCapPhysicsEnabled = true;
+	bool bDrawCapsules = false;
+	bool bBackstopEnabled = true;
+	FString CurrentCamPreset = TEXT("front");
+	bool bCapturedInitialYaw = false;
+	float InitialCharYaw = 0.0f;
+
+	TWeakObjectPtr<AActor> CachedCharActor;
+	TWeakObjectPtr<USkeletalMeshComponent> CachedBodyComp;
+	TWeakObjectPtr<UCustomizableSkeletalComponent> CachedMutComp;
+
+	UPROPERTY()
+	TObjectPtr<UMurimLobbyUIBridge> BridgeObject;
+
+	TSharedPtr<SWidget> RootOverlayWidget;
+	TSharedPtr<SBox> LeftPanelBox;
+	TSharedPtr<SBox> RightPanelBox;
+	TSharedPtr<SWebBrowser> LeftBrowser;
+	TSharedPtr<SWebBrowser> RightBrowser;
+};
