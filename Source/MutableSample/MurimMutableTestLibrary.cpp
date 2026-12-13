@@ -1,6 +1,7 @@
 // Copyright MurimSim. UE 5.9 Mutable Testing Helper for MutableSample sandbox.
 
 #include "MurimMutableTestLibrary.h"
+#include "MurimClothSyncComponent.h"
 
 #include "Chaos/SkinnedTriangleMesh.h"
 #include "Chaos/TriangleMesh.h"
@@ -706,7 +707,8 @@ namespace MurimMutableTestInternal
 		TFunctionRef<UEdGraphPin*(UEdGraphPin*, int32)> TransformMeshPinFn,
 		FName& OutSectionCategory,
 		FName& OutSkeletalMeshCategory,
-		const TArray<FString>& SectionTags = TArray<FString>())
+		const TArray<FString>& SectionTags = TArray<FString>(),
+		int32 TargetNumLODs = 3)
 	{
 		if (!Mesh)
 		{
@@ -726,7 +728,21 @@ namespace MurimMutableTestInternal
 		}
 
 		const TArray<FSkeletalMaterial>& Mats = Mesh->GetMaterials();
+		const int32 EffTargetLODs = FMath::Max(1, TargetNumLODs);
 		UEdGraphNode* MakeNode = SpawnNode(Graph, TEXT("CONodeSkeletalMeshMake_V2"), BaseX + 960, BaseY);
+		if (EffTargetLODs > 1)
+		{
+			// Resize LODPins to EffTargetLODs (e.g., 3) so Mutable generates LOD0..LOD2,
+			// while connecting sections ONCE to LOD 0 (UE 5.9 Mutable automatically cascades LOD 0 pins
+			// into CurrentLOD = 1, 2 and fetches LOD 1 / LOD 2 geometry from each source SkeletalMesh!).
+			if (FArrayProperty* LodPinsProp = FindFProperty<FArrayProperty>(MakeNode->GetClass(), TEXT("LODPins")))
+			{
+				FScriptArrayHelper LodPinsHelper(LodPinsProp, LodPinsProp->ContainerPtrToValuePtr<void>(MakeNode));
+				LodPinsHelper.Resize(EffTargetLODs);
+				MakeNode->ReconstructNode();
+			}
+		}
+
 		UEdGraphPin* Lod0Pin = FindPinByNameOrFriendly(MakeNode, EGPD_Input, TEXT("LOD 0"));
 		if (!Lod0Pin)
 		{
@@ -1103,10 +1119,34 @@ UCustomizableObject* UMurimMutableTestLibrary::BuildAndCompileMurimCrimsonCO(
 		PreEnumY -= 160;
 	}
 
-	// 1. Build Unmorphed Base Character (UNMASKED full cage for UCONodeSkeletalMeshReshape!)
+	// Pre-scan RemoveMeshRules to check whether ANY rule (Enum or ChildObjectGroup Modifier) targets "BaseBody".
+	// CRITICAL: If a ChildObjectGroup ModifierRemoveMesh targets "BaseBody" (e.g. Outfit_Feet hiding feet/shins),
+	// UnmorphedBodyPin (the Reshape cage!) MUST NOT carry the "BaseBody" tag — otherwise Mutable removes feet/shins
+	// from the Reshape target cage too, causing 100mm+ Reshape needle spikes on boots under Fat/Lean/Bulky morphs!
+	TArray<FMurimRemoveMeshRule> EnumRemoveMeshRules;
+	bool bHasAnyBaseBodyRemoveRules = false;
+	for (const FMurimRemoveMeshRule& R : RemoveMeshRules)
+	{
+		if (!R.RemoveMaskMesh)
+		{
+			continue;
+		}
+		if (R.TargetSlot.Equals(TEXT("BaseBody"), ESearchCase::IgnoreCase))
+		{
+			bHasAnyBaseBodyRemoveRules = true;
+		}
+		if (!ChildGroupSlotNames.Contains(R.TriggerParamName))
+		{
+			EnumRemoveMeshRules.Add(R);
+		}
+	}
+
+	// 1. Build Unmorphed Base Character (UNMASKED & UNTAGGED full cage for UCONodeSkeletalMeshReshape!)
 	const TArray<FString> BaseBodyTags = { TEXT("BaseBody") };
+	const TArray<FString> EmptyTags;
 	UEdGraphPin* UnmorphedBodyPin = BuildSkeletalMeshFromAsset(
-		Graph, BaseMesh, -1800, 0, WireSectionMaterialParams, IdentityMeshPin, MeshSectionCategory, SkeletalMeshCategory, BaseBodyTags);
+		Graph, BaseMesh, -1800, 0, WireSectionMaterialParams, IdentityMeshPin, MeshSectionCategory, SkeletalMeshCategory,
+		bHasAnyBaseBodyRemoveRules ? EmptyTags : BaseBodyTags);
 	if (!UnmorphedBodyPin)
 	{
 		UE_LOG(LogMurimMutableTest, Error, TEXT("Failed to build UnmorphedBodyPin from BaseMesh."));
@@ -1166,26 +1206,11 @@ UCustomizableObject* UMurimMutableTestLibrary::BuildAndCompileMurimCrimsonCO(
 	UEdGraphPin* MorphedBodyPin = ApplyMorphChain(UnmorphedBodyPin, AllMorphNames, -400, 0);
 	const int32 PostMorphX = -400 + AllMorphNames.Num() * 200 + 240;
 
-	// 2b. If any non-ChildObjectGroup RemoveMeshRules target "BaseBody" (e.g. hide chest/legs skin under Torso/Legs),
-	// build a parallel dynamically masked RenderBodyPin so Reshape still sees full body while rendered mesh hides covered skin!
-	// (Rules owned by ChildObjectGroup slots like Outfit_Feet are applied via UCustomizableObjectNodeModifierRemoveMesh on the Child Object!)
-	TArray<FMurimRemoveMeshRule> EnumRemoveMeshRules;
-	bool bHasBaseBodyEnumRemoveRules = false;
-	for (const FMurimRemoveMeshRule& R : RemoveMeshRules)
-	{
-		if (!R.RemoveMaskMesh || ChildGroupSlotNames.Contains(R.TriggerParamName))
-		{
-			continue;
-		}
-		EnumRemoveMeshRules.Add(R);
-		if (R.TargetSlot.Equals(TEXT("BaseBody"), ESearchCase::IgnoreCase))
-		{
-			bHasBaseBodyEnumRemoveRules = true;
-		}
-	}
-
+	// 2b. If any RemoveMeshRules (Enum OR ChildObjectGroup Modifier) target "BaseBody",
+	// build a parallel tagged RenderBodyPin so Reshape still sees the untouched full body cage
+	// while rendered BaseBody hides covered skin under Torso/Legs/Feet!
 	UEdGraphPin* RenderMorphedBodyPin = MorphedBodyPin;
-	if (bHasBaseBodyEnumRemoveRules)
+	if (bHasAnyBaseBodyRemoveRules)
 	{
 		auto BaseBodyRemoveFn = [&](UEdGraphPin* RawPin, int32 SecIdx) -> UEdGraphPin*
 		{
@@ -1594,9 +1619,32 @@ UCustomizableObject* UMurimMutableTestLibrary::BuildAndCompileMurimCrimsonCO(
 		ClothY -= 560;
 	}
 
-	// 6. Skeletal Mesh Object Make -> Component Skeletal Mesh -> Root Object
+	// 6. Skeletal Mesh Object Make (NumLODs=3 + LOD0 bAllowCPUAccess=true for Packaged Shipping SyncCloth!) -> Component Skeletal Mesh -> Root Object
 	UEdGraphNode* ObjMakeNode = SpawnNode(Graph, TEXT("CONodeSkeletalMeshObjectMake"), MergeX + 120, 0);
 	SetStringProp(ObjMakeNode, TEXT("SkeletalMeshName"), TEXT("Body"));
+	if (FNumericProperty* NumLodsProp = CastField<FNumericProperty>(FindFProperty<FProperty>(ObjMakeNode->GetClass(), TEXT("NumLODs"))))
+	{
+		NumLodsProp->SetIntPropertyValue(NumLodsProp->ContainerPtrToValuePtr<void>(ObjMakeNode), (uint64)3);
+		FPropertyChangedEvent LodEvt(NumLodsProp);
+		ObjMakeNode->PostEditChangeProperty(LodEvt);
+	}
+	if (FArrayProperty* LodInfoProp = FindFProperty<FArrayProperty>(ObjMakeNode->GetClass(), TEXT("LODInfo")))
+	{
+		if (FStructProperty* InnerStruct = CastField<FStructProperty>(LodInfoProp->Inner))
+		{
+			FScriptArrayHelper LodHelper(LodInfoProp, LodInfoProp->ContainerPtrToValuePtr<void>(ObjMakeNode));
+			if (LodHelper.Num() < 3)
+			{
+				LodHelper.Resize(3);
+			}
+			if (FBoolProperty* CpuProp = FindFProperty<FBoolProperty>(InnerStruct->Struct, TEXT("bAllowCPUAccess")))
+			{
+				CpuProp->SetPropertyValue_InContainer(LodHelper.GetRawPtr(0), true);
+			}
+			FPropertyChangedEvent InfoEvt(LodInfoProp);
+			ObjMakeNode->PostEditChangeProperty(InfoEvt);
+		}
+	}
 
 	UEdGraphPin* ObjMakeMeshIn = GetPinFromRefProp(ObjMakeNode, TEXT("SkeletalMeshPin"));
 	if (!ObjMakeMeshIn) ObjMakeMeshIn = FindPinByDirAndCategory(ObjMakeNode, EGPD_Input, TEXT("skeletal"));
@@ -1784,6 +1832,12 @@ bool UMurimMutableTestLibrary::ConfigureMurimMutableActor(
 
 	MutComp->SetComponentName(FName(TEXT("Body")));
 	MutComp->SetCustomizableObjectInstance(PersistentCOI);
+	if (!TargetActor->FindComponentByClass<UMurimClothSyncComponent>())
+	{
+		UMurimClothSyncComponent* SyncComp = NewObject<UMurimClothSyncComponent>(TargetActor, TEXT("MurimClothSyncComp"));
+		TargetActor->AddInstanceComponent(SyncComp);
+		SyncComp->RegisterComponent();
+	}
 	MutComp->UpdateSkeletalMeshAsync(true);
 
 	if (OptionalAnimSequence)
@@ -1889,6 +1943,7 @@ bool UMurimMutableTestLibrary::CaptureActiveViewportToPng(const FString& OutputF
 	IFileManager::Get().MakeDirectory(*FPaths::GetPath(OutputFilePath), true);
 	return FFileHelper::SaveArrayToFile(PngData, *OutputFilePath);
 }
+#endif
 
 namespace
 {
@@ -1994,6 +2049,7 @@ namespace
 	}
 }
 
+#if WITH_EDITOR
 bool UMurimMutableTestLibrary::SetupSkirtChaosCloth(
 	USkeletalMesh* SkeletalMesh,
 	int32 SectionIndex,
@@ -4387,6 +4443,13 @@ bool UMurimMutableTestLibrary::SyncClothToReshapedMutableMesh(USkeletalMeshCompo
 	FSkeletalMeshLODRenderData& LOD0 = RenderData->LODRenderData[0];
 	const FPositionVertexBuffer& PosVB = LOD0.StaticVertexBuffers.PositionVertexBuffer;
 	const uint32 TotalVBVerts = PosVB.GetNumVertices();
+	if (TotalVBVerts == 0 || !PosVB.GetAllowCPUAccess())
+	{
+		UE_LOG(LogMurimMutableTest, Error,
+			TEXT("SyncClothToReshapedMutableMesh: LOD0 PositionVertexBuffer has no CPU access (verts=%u, AllowCPUAccess=%d) on '%s'! Enable LODInfo[0].bAllowCPUAccess on CONodeSkeletalMeshObjectMake."),
+			TotalVBVerts, PosVB.GetAllowCPUAccess() ? 1 : 0, *SkelMesh->GetName());
+		return false;
+	}
 	const FSkinWeightVertexBuffer& SkinWeightBuf = LOD0.SkinWeightVertexBuffer;
 	const int32 MaxSkinInf = FMath::Min<int32>((int32)SkinWeightBuf.GetMaxBoneInfluences(), MAX_TOTAL_INFLUENCES);
 
@@ -5324,11 +5387,10 @@ bool UMurimMutableTestLibrary::SyncClothToReshapedMutableMesh(USkeletalMeshCompo
 		bAnyUpdated = true;
 	}
 
-	// Safely upload rebuilt ClothMappingDataLODs to the GPU FSkeletalMeshVertexClothBuffer & recreate VertexFactories!
+	// Safely upload rebuilt ClothMappingDataLODs to the GPU FSkeletalMeshVertexClothBuffer in ONE single render-thread flush!
 	if (!PendingSectionMappings.IsEmpty())
 	{
 		FComponentRecreateRenderStateContext RecreateRenderState(SkeletalMeshComponent);
-		FlushRenderingCommands();
 
 		for (TPair<int32, TArray<FMeshToMeshVertData>>& Pair : PendingSectionMappings)
 		{
@@ -5360,10 +5422,14 @@ bool UMurimMutableTestLibrary::SyncClothToReshapedMutableMesh(USkeletalMeshCompo
 			}
 		}
 
-		BeginReleaseResource(&LOD0.ClothVertexBuffer);
-		FlushRenderingCommands();
-		LOD0.ClothVertexBuffer.Init(AllMappingData, AllIndexMapping);
-		BeginInitResource(&LOD0.ClothVertexBuffer);
+		FSkeletalMeshVertexClothBuffer* ClothVB = &LOD0.ClothVertexBuffer;
+		ENQUEUE_RENDER_COMMAND(MurimRebuildClothVertexBuffer)(
+			[ClothVB, MappingCopy = MoveTemp(AllMappingData), IndexCopy = MoveTemp(AllIndexMapping)](FRHICommandListImmediate& RHICmdList)
+			{
+				ClothVB->ReleaseResource();
+				ClothVB->Init(MappingCopy, IndexCopy);
+				ClothVB->InitResource(RHICmdList);
+			});
 		FlushRenderingCommands();
 	}
 

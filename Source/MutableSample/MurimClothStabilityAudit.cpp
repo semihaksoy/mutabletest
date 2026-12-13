@@ -456,6 +456,9 @@ FMurimLodMaterialParityReport UMurimClothingAuditLibrary::AuditLodAndMaterialPar
 	Report.BoundsScale = SkelComp->BoundsScale;
 
 	FString LodDetailsJson = TEXT("[");
+	int32 Lod0Tris = 0;
+	int32 Lod1Tris = 0;
+	int32 HigherLodClothSections = 0;
 	for (int32 LodIdx = 0; LodIdx < RenderData->LODRenderData.Num(); ++LodIdx)
 	{
 		const FSkeletalMeshLODRenderData& Lod = RenderData->LODRenderData[LodIdx];
@@ -466,13 +469,19 @@ FMurimLodMaterialParityReport UMurimClothingAuditLibrary::AuditLodAndMaterialPar
 			if (Sec.HasClothingData()) { ++ClothSecs; }
 			TotalTris += (int32)Sec.NumTriangles;
 		}
-		if (LodIdx == 0) { Report.ActiveClothLOD0Sections = ClothSecs; }
+		if (LodIdx == 0) { Report.ActiveClothLOD0Sections = ClothSecs; Lod0Tris = TotalTris; }
+		else
+		{
+			if (LodIdx == 1) { Lod1Tris = TotalTris; }
+			HigherLodClothSections += ClothSecs;
+		}
 		LodDetailsJson += FString::Printf(
 			TEXT("{\"lod\": %d, \"verts\": %d, \"tris\": %d, \"sections\": %d, \"cloth_sections\": %d}%s"),
 			LodIdx, (int32)Lod.GetNumVertices(), TotalTris, Lod.RenderSections.Num(), ClothSecs,
 			(LodIdx + 1 < RenderData->LODRenderData.Num()) ? TEXT(", ") : TEXT(""));
 	}
 	LodDetailsJson += TEXT("]");
+	const bool bLod0CpuAccess = RenderData->LODRenderData[0].StaticVertexBuffers.PositionVertexBuffer.GetAllowCPUAccess();
 
 	// Inspect materials on LOD0 (verify TwoSided on ClothSkirt + zero invalid/null materials)
 	const TArray<FSkeletalMaterial>& Mats = SkelMesh->GetMaterials();
@@ -560,6 +569,22 @@ FMurimLodMaterialParityReport UMurimClothingAuditLibrary::AuditLodAndMaterialPar
 		}
 	}
 
+	if (Report.NumLODs < 3)
+	{
+		Reasons.Add(FString::Printf(TEXT("INSUFFICIENT_LODS(%d<3)"), Report.NumLODs));
+	}
+	else if (Lod0Tris > 0 && Lod1Tris >= (int32)(Lod0Tris * 0.90f))
+	{
+		Reasons.Add(FString::Printf(TEXT("LOD1_NOT_REDUCED(L0=%d,L1=%d)"), Lod0Tris, Lod1Tris));
+	}
+	if (HigherLodClothSections > 0)
+	{
+		Reasons.Add(FString::Printf(TEXT("CLOTH_ACTIVE_ON_HIGHER_LOD(%d)"), HigherLodClothSections));
+	}
+	if (bFoundClothSection && !bLod0CpuAccess)
+	{
+		Reasons.Add(TEXT("LOD0_CPU_ACCESS_DISABLED"));
+	}
 	if (Report.InvalidMaterialCount > 0)
 	{
 		Reasons.Add(FString::Printf(TEXT("INVALID_MATS(%d)"), Report.InvalidMaterialCount));
@@ -584,6 +609,7 @@ FMurimLodMaterialParityReport UMurimClothingAuditLibrary::AuditLodAndMaterialPar
 	J += TEXT("{\n");
 	J += FString::Printf(TEXT("  \"passed\": %s,\n"), Report.bPassed ? TEXT("true") : TEXT("false"));
 	J += FString::Printf(TEXT("  \"num_lods\": %d,\n"), Report.NumLODs);
+	J += FString::Printf(TEXT("  \"lod0_cpu_access\": %s,\n"), bLod0CpuAccess ? TEXT("true") : TEXT("false"));
 	J += FString::Printf(TEXT("  \"forced_lod\": %d,\n"), Report.CurrentForcedLOD);
 	J += FString::Printf(TEXT("  \"active_cloth_lod0_sections\": %d,\n"), Report.ActiveClothLOD0Sections);
 	J += FString::Printf(TEXT("  \"cloth_material_two_sided\": %s,\n"), Report.bClothMaterialTwoSided ? TEXT("true") : TEXT("false"));

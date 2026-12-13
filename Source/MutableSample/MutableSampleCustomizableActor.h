@@ -12,6 +12,10 @@ class AMutableSampleCustomizableActor : public ACustomizableSkeletalMeshActor
 {
 	GENERATED_BODY()
 
+protected:
+	virtual void BeginPlay() override;
+
+private:
 	UFUNCTION(BlueprintCallable, Category = MutableSampleCustomizableActor)
 	void SetAlternateVisualizationMaterial(UMaterialInterface* InAlternateVisualizationMaterial);
 

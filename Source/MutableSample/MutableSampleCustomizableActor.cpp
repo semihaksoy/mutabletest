@@ -1,11 +1,24 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "MutableSampleCustomizableActor.h"
+#include "MurimClothSyncComponent.h"
 #include "MuCO/CustomizableObject.h"
 #include "MuCO/CustomizableObjectInstance.h"
 #include "MuCO/CustomizableSkeletalComponent.h"
 
 #include "Components/SkeletalMeshComponent.h"
+
+
+void AMutableSampleCustomizableActor::BeginPlay()
+{
+	Super::BeginPlay();
+	if (!FindComponentByClass<UMurimClothSyncComponent>())
+	{
+		UMurimClothSyncComponent* SyncComp = NewObject<UMurimClothSyncComponent>(this, TEXT("MurimClothSyncComp"));
+		AddInstanceComponent(SyncComp);
+		SyncComp->RegisterComponent();
+	}
+}
 
 
 void AMutableSampleCustomizableActor::SetAlternateVisualizationMaterial(UMaterialInterface* InAlternateVisualizationMaterial)
