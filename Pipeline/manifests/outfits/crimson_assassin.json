@@ -1,0 +1,50 @@
+{
+  "id": "crimson_assassin",
+  "name": "Crimson Assassin",
+  "kind": "outfit",
+  "category": "Light Armor / Robe",
+  "description": "Flagship 5-piece Murim assassin set with Chaos Cloth lower skirt, 3-ch RGB dye TintMask, Male/Female parity, and verified BVH 5-ray cone RemoveMesh masks.",
+  "raw_dir_rel": "RawAssets/03_Outfits/CrimsonAssassin",
+  "ue_content_dir_rel": "Content/MurimSim/Outfits/CrimsonAssassin",
+  "genders": {
+    "male": {
+      "enabled": true,
+      "blend_rel": "source/crimson_assassin_m.blend",
+      "body_obj": "SK_Male_MH_Body",
+      "slot_objs": {
+        "head": "SK_M_Head_CrimsonAssassin",
+        "torso": "SK_M_Torso_CrimsonAssassin",
+        "hands": "SK_M_Hands_CrimsonAssassin",
+        "legs": "SK_M_Legs_CrimsonAssassin",
+        "feet": "SK_M_Feet_CrimsonAssassin"
+      },
+      "mask_names": {
+        "torso": "SK_Mask_CrimsonAssassin_UnderTorso_M",
+        "legs": "SK_Mask_CrimsonAssassin_UnderLegs_M",
+        "feet": "SK_Mask_CrimsonAssassin_UnderFeet_M"
+      },
+      "ue_co_asset": "/Game/MurimSim/Mutable/CO_MurimBase_Male"
+    },
+    "female": {
+      "enabled": true,
+      "blend_rel": "source/crimson_assassin_f.blend",
+      "body_obj": "SK_Female_MH_Body",
+      "slot_objs": {
+        "head": "SK_F_Head_CrimsonAssassin",
+        "torso": "SK_F_Torso_CrimsonAssassin",
+        "hands": "SK_F_Hands_CrimsonAssassin",
+        "legs": "SK_F_Legs_CrimsonAssassin",
+        "feet": "SK_F_Feet_CrimsonAssassin"
+      },
+      "mask_names": {
+        "torso": "SK_Mask_CrimsonAssassin_UnderTorso_F",
+        "legs": "SK_Mask_CrimsonAssassin_UnderLegs_F",
+        "feet": "SK_Mask_CrimsonAssassin_UnderFeet_F"
+      },
+      "ue_co_asset": "/Game/MurimSim/Mutable/CO_MurimBase_Female"
+    }
+  },
+  "slots": ["head", "torso", "hands", "legs", "feet"],
+  "tags": ["ChaosCloth", "RGBDye", "BVHMasks", "Verified48"],
+  "ue_option_name": "CrimsonAssassin"
+}

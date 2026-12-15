@@ -1,0 +1,16 @@
+{
+  "id": "orthodox_scholar_robe",
+  "name": "Orthodox Scholar Robe",
+  "kind": "outfit",
+  "category": "Sect Robe",
+  "description": "Orthodox Murim sect scholar robe concept and reference pack queued for Blender modeling.",
+  "raw_dir_rel": "RawAssets/03_Outfits/OrthodoxScholarRobe",
+  "ue_content_dir_rel": "Content/MurimSim/Outfits/OrthodoxScholarRobe",
+  "genders": {
+    "male": { "enabled": true, "blend_rel": "", "body_obj": "SK_Male_MH_Body", "slot_objs": {}, "mask_names": {} },
+    "female": { "enabled": true, "blend_rel": "", "body_obj": "SK_Female_MH_Body", "slot_objs": {}, "mask_names": {} }
+  },
+  "slots": ["head", "torso", "hands", "legs", "feet"],
+  "tags": ["ConceptReady"],
+  "ue_option_name": "OrthodoxScholarRobe"
+}

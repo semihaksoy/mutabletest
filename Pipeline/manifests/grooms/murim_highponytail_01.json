@@ -1,0 +1,28 @@
+{
+  "id": "murim_highponytail_01",
+  "name": "Murim High Ponytail 01",
+  "kind": "groom",
+  "category": "Hair",
+  "description": "Custom Murim v13 AAA haircard high ponytail with occipital-closed scalp fit, 2K strand atlas, and KawaiiPhysics ponytail bone chain.",
+  "raw_dir_rel": "RawAssets/04_Grooms/Murim_HighPonytail_01",
+  "ue_content_dir_rel": "Content/MurimSim/Characters/Grooms",
+  "genders": {
+    "male": {
+      "enabled": true,
+      "blend_rel": "source/murim_highponytail_01_m.blend",
+      "body_obj": "SK_Male_MH_Head",
+      "slot_objs": {},
+      "mask_names": {}
+    },
+    "female": {
+      "enabled": false,
+      "blend_rel": "",
+      "body_obj": "SK_Female_MH_Head",
+      "slot_objs": {},
+      "mask_names": {}
+    }
+  },
+  "slots": ["scalp", "ponytail", "bangs"],
+  "tags": ["Haircards", "KawaiiPhysics", "v13Verified"],
+  "ue_option_name": "HighPonytail_01"
+}

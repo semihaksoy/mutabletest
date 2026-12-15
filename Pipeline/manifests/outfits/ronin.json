@@ -1,0 +1,16 @@
+{
+  "id": "ronin",
+  "name": "Wandering Ronin",
+  "kind": "outfit",
+  "category": "Martial Wanderer",
+  "description": "5-piece martial wanderer set with Male and Female Blender source fits ready for BVH mask generation and UE5 Child-CO registration.",
+  "raw_dir_rel": "RawAssets/03_Outfits/Ronin",
+  "ue_content_dir_rel": "Content/MurimSim/Outfits/Ronin",
+  "genders": {
+    "male": { "enabled": true, "blend_rel": "source/ronin_m.blend", "body_obj": "SK_Male_MH_Body", "slot_objs": {}, "mask_names": {} },
+    "female": { "enabled": true, "blend_rel": "source/ronin_f.blend", "body_obj": "SK_Female_MH_Body", "slot_objs": {}, "mask_names": {} }
+  },
+  "slots": ["head", "torso", "hands", "legs", "feet"],
+  "tags": ["InProgress", "MaleFemaleBlend"],
+  "ue_option_name": "Ronin"
+}

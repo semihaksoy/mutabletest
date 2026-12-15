@@ -1,0 +1,16 @@
+{
+  "id": "murim_mocap_core",
+  "name": "Murim Core Mocap & Cascadeur",
+  "kind": "animation",
+  "category": "Mocap & Combat",
+  "description": "Master Cascadeur rigs (male base + katana), raw mocap takes, AutoPhysics cleanup scenes, and UE5 animation sequences.",
+  "raw_dir_rel": "RawAssets/04_Animations",
+  "ue_content_dir_rel": "Content/MurimSim/Animations",
+  "genders": {
+    "male": { "enabled": true, "blend_rel": "", "body_obj": "", "slot_objs": {}, "mask_names": {} },
+    "female": { "enabled": true, "blend_rel": "", "body_obj": "", "slot_objs": {}, "mask_names": {} }
+  },
+  "slots": ["locomotion", "combat", "interactions"],
+  "tags": ["Cascadeur", "GASP", "Katana", "AutoPhysics"],
+  "ue_option_name": "CoreAnimations"
+}

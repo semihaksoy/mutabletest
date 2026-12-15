@@ -51,3 +51,8 @@ Content/Collections/
 # Distributed via Google Drive pack (keeps GitHub repo well below the 5 GB soft cap).
 Content/MurimSim/Characters/Grooms/
 Content/MurimSim/Characters/Textures/Hair/
+
+# Standalone DCC RawAssets (.blend, raw FBX/GLB, Casc, heavy source textures) & Pipeline Python venv
+RawAssets/
+Pipeline/.venv/
+Pipeline/hub/runtime_logs/

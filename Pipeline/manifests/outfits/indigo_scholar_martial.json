@@ -1,0 +1,16 @@
+{
+  "id": "indigo_scholar_martial",
+  "name": "Indigo Scholar Martial",
+  "kind": "outfit",
+  "category": "Martial Scholar",
+  "description": "Indigo Martial Scholar outfit concept pack queued for Blender modeling.",
+  "raw_dir_rel": "RawAssets/03_Outfits/IndigoScholarMartial",
+  "ue_content_dir_rel": "Content/MurimSim/Outfits/IndigoScholarMartial",
+  "genders": {
+    "male": { "enabled": true, "blend_rel": "", "body_obj": "SK_Male_MH_Body", "slot_objs": {}, "mask_names": {} },
+    "female": { "enabled": true, "blend_rel": "", "body_obj": "SK_Female_MH_Body", "slot_objs": {}, "mask_names": {} }
+  },
+  "slots": ["head", "torso", "hands", "legs", "feet"],
+  "tags": ["ConceptReady"],
+  "ue_option_name": "IndigoScholarMartial"
+}

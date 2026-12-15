@@ -1,0 +1,54 @@
+/* Design tokens for Murim Character Forge Pipeline Hub.
+   Exports: CSS custom properties on :root. */
+
+:root {
+  --bg-void: #0d0f14;
+  --bg-surface: #141821;
+  --bg-elevated: #1b202c;
+  --bg-hover: #222938;
+  --bg-console: #090b0f;
+
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-accent: rgba(212, 175, 106, 0.35);
+
+  --text-primary: #eef0f5;
+  --text-secondary: #a2abbe;
+  --text-muted: #6c758a;
+
+  --gold: #d4af6a;
+  --gold-soft: rgba(212, 175, 106, 0.16);
+  --crimson: #b83238;
+  --crimson-soft: rgba(184, 50, 56, 0.18);
+
+  --state-pass: #34c77b;
+  --state-pass-bg: rgba(52, 199, 123, 0.14);
+  --state-stale: #e8a735;
+  --state-stale-bg: rgba(232, 167, 53, 0.16);
+  --state-fail: #ef5350;
+  --state-fail-bg: rgba(239, 83, 80, 0.16);
+  --state-todo: #7e889e;
+  --state-todo-bg: rgba(126, 136, 158, 0.14);
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --font-sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "Cascadia Code", Consolas, monospace;
+
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 150ms;
+  --dur-med: 240ms;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg-void);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+}

@@ -1,0 +1,139 @@
+/* Lightweight GPU-accelerated micro-animations, SVG icon accents & live running job states. */
+
+@keyframes pulseGlow {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.55; transform: scale(0.92); }
+}
+
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes modalPop {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes spin360 {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes runningBorderPulse {
+  0%, 100% { border-color: rgba(212, 175, 106, 0.92); box-shadow: 0 0 0 1px rgba(212, 175, 106, 0.25), 0 0 14px rgba(212, 175, 106, 0.14); }
+  50% { border-color: rgba(212, 175, 106, 0.42); box-shadow: 0 0 0 1px rgba(212, 175, 106, 0.08), 0 0 5px rgba(212, 175, 106, 0.05); }
+}
+
+/* Custom SVG Icon Alignment & Domain Tints */
+.ui-ico {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.ui-ico.spin { animation: spin360 0.85s linear infinite; }
+.ui-ico.ico-blender { color: #f59e0b; }
+.ui-ico.ico-ue5 { color: #38bdf8; }
+.ui-ico.ico-qa { color: #34c77b; }
+.ui-ico.ico-gold { color: var(--gold); }
+.btn-primary .ui-ico,
+.btn-warn .ui-ico,
+.btn-running .ui-ico { color: currentColor; }
+
+.btn,
+.tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.btn-nowrap,
+.topbar-right .btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.topbar-right .search-input {
+  width: 175px;
+  min-width: 125px;
+  flex-shrink: 1;
+}
+
+.nav-btn-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.badge-with-ico {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.badge-with-ico .ui-ico {
+  width: 11px;
+  height: 11px;
+}
+
+/* Live Active Running Job States (Topbar Pill, Stage Card, Catalog Card, Buttons) */
+.active-job-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  max-width: 215px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 175, 106, 0.72);
+  background: rgba(212, 175, 106, 0.14);
+  color: #f0d08a;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  flex-shrink: 0;
+  animation: runningBorderPulse 1.8s ease-in-out infinite;
+}
+
+.active-job-pill:hover { background: rgba(212, 175, 106, 0.24); }
+.active-job-pill.hidden { display: none; }
+.active-job-pill span { overflow: hidden; text-overflow: ellipsis; }
+
+.badge-running {
+  background: rgba(212, 175, 106, 0.18);
+  color: #f3d58d;
+  border: 1px solid rgba(212, 175, 106, 0.55);
+}
+
+.flow-node.state-running {
+  background: rgba(212, 175, 106, 0.08);
+  animation: runningBorderPulse 1.6s ease-in-out infinite;
+}
+
+.catalog-card.is-running {
+  animation: runningBorderPulse 1.8s ease-in-out infinite;
+}
+
+.btn-running {
+  background: rgba(212, 175, 106, 0.18) !important;
+  border-color: rgba(212, 175, 106, 0.65) !important;
+  color: #f3d58d !important;
+  cursor: progress !important;
+}
+
+.btn-jobs-active {
+  border-color: rgba(212, 175, 106, 0.58) !important;
+  color: #f3d58d !important;
+}
+
+.live-dot.online { animation: pulseGlow 2.4s ease-in-out infinite; }
+.flow-node.state-stale .badge-stale { animation: pulseGlow 2s ease-in-out infinite; }
+.detail-pane > .panel { animation: fadeSlideUp 220ms var(--ease-smooth) both; }
+.modal-card, .lightbox-frame { animation: modalPop 180ms var(--ease-smooth) both; }
+.toast { animation: fadeSlideUp 180ms var(--ease-smooth) both; }

@@ -222,14 +222,13 @@ public:
 	void SetLeftPanelCollapsed(bool bCollapsed);
 	void SetRightPanelCollapsed(bool bCollapsed);
 	void ReloadBrowsers();
-	void SetLegacyUIVisible(bool bVisible);
 
 	// Internal accessors for UMurimLobbyUIBridge
 	AActor* ResolveCharacterActor();
+	AActor* ResolveStudioCameraActor();
 	USkeletalMeshComponent* ResolveBodyMeshComponent();
 	UCustomizableSkeletalComponent* ResolveCustomizableComponent();
 	UCustomizableObjectInstance* ResolveCOInstance();
-	UUserWidget* FindLegacyWidgetByPrefix(const FString& ClassOrNameToken);
 
 	const TArray<FMurimStudioAnimEntry>& GetStudioAnimations() const { return StudioAnims; }
 	int32 GetCurrentAnimIndex() const { return CurrentAnimIndex; }
@@ -260,7 +259,7 @@ public:
 	void AddCameraOrbitDelta(float DeltaYawDeg, float DeltaPitchDeg);
 	void ResetCameraPanTarget();
 
-	/** Smoothly triggers DGGUI state camera transition while keeping DGGUI invisible. */
+	/** Smoothly frames the native Studio CameraActor for Outfit/Body vs Face/Head states. */
 	void SyncLegacyStateCamera(const FString& StateName);
 
 	/** Executes a JS notification on both browser panels safely. */
@@ -283,8 +282,6 @@ private:
 	void TryActivateOnLobbyWorld();
 	void MountWebOverlay();
 	void UnmountWebOverlay();
-	void SuppressLegacyWidgets();
-	void ApplyInitialCameraZoom(UUserWidget* Dggui);
 	void UpdateViewportCameraControls(float DeltaTime);
 	bool IsMurimLobbyWorld() const;
 	void PopulateStudioAnimations();
@@ -292,11 +289,17 @@ private:
 
 	bool bLobbyDetected = false;
 	bool bOverlayMounted = false;
-	bool bAppliedInitialCamZoom = false;
-	float StartupElapsedSec = 0.0f;
-	float LegacySuppressAccum = 0.0f;
 
-	// Viewport Middle-Click Pan & 3D ViewCube Pitch/Yaw Sync
+	// Native Studio Camera: LMB/RMB Orbit, Wheel Zoom, MMB Pan & 3D ViewCube Sync
+	bool bIsOrbitDragging = false;
+	float LastOrbitMouseX = 0.0f;
+	float LastOrbitMouseY = 0.0f;
+	bool bCapturedBaseCam = false;
+	FVector BaseCamDir2D = FVector(0.0f, 1.0f, 0.0f);
+	float TargetCamDistCm = 365.0f;
+	float CurrentCamDistCm = 365.0f;
+	float TargetCamHeightCm = 100.0f;
+	float CurrentCamHeightCm = 100.0f;
 	bool bIsMiddleMousePanning = false;
 	float LastPanMouseX = 0.0f;
 	float LastPanMouseY = 0.0f;
@@ -340,6 +343,7 @@ private:
 	float InitialCharYaw = 0.0f;
 
 	TWeakObjectPtr<AActor> CachedCharActor;
+	TWeakObjectPtr<AActor> CachedStudioCam;
 	TWeakObjectPtr<USkeletalMeshComponent> CachedBodyComp;
 	TWeakObjectPtr<UCustomizableSkeletalComponent> CachedMutComp;
 

@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "project_name": "MutableSample",
+  "uproject_rel": "MutableSample.uproject",
+  "content_root_rel": "Content/MurimSim",
+  "raw_assets_root_rel": "RawAssets",
+  "pipeline_root_rel": "Pipeline",
+  "manifests_dir_rel": "Pipeline/manifests",
+  "scripts_dir_rel": "Pipeline/scripts",
+  "tools": {
+    "blender_exe": "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe",
+    "ue_editor_exe": "C:/Program Files/Epic Games/UE_5.9/Engine/Binaries/Win64/UnrealEditor.exe",
+    "ue_build_bat": "C:/Program Files/Epic Games/UE_5.9/Engine/Build/BatchFiles/Build.bat",
+    "ue_mcp_url": "http://127.0.0.1:8000/mcp",
+    "cascadeur_mcp_url": "http://127.0.0.1:8765/mcp"
+  },
+  "hub": {
+    "host": "127.0.0.1",
+    "port": 8787
+  },
+  "defaults": {
+    "male_co_asset": "/Game/MurimSim/Mutable/CO_MurimBase_Male",
+    "female_co_asset": "/Game/MurimSim/Mutable/CO_MurimBase_Female",
+    "male_skeleton_asset": "/Game/MurimSim/Characters/Base/Male/SK_Male_MH_Skeleton"
+  }
+}

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Murim Character Forge — Pipeline Hub</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23862126'/%3E%3Ctext x='16' y='23' font-size='20' text-anchor='middle' fill='%23d4af6a' font-family='sans-serif'%3E%E6%AD%A6%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/css/tokens.css" />
+  <link rel="stylesheet" href="/static/css/layout.css" />
+  <link rel="stylesheet" href="/static/css/components.css" />
+  <link rel="stylesheet" href="/static/css/studio_panels.css" />
+  <link rel="stylesheet" href="/static/css/animations.css" />
+</head>
+<body>
+  <div class="hub-shell">
+    <!-- Clean Left Navigation Sidebar (switches full main canvas!) -->
+    <aside class="hub-sidebar">
+      <div class="brand-header" id="brandHome" title="Back to All Assets">
+        <div class="brand-seal">武</div>
+        <div class="brand-meta">
+          <div class="brand-title">PIPELINE HUB</div>
+          <div class="brand-sub" id="projectNameSub">MutableSample</div>
+        </div>
+      </div>
+
+      <nav class="nav-section" id="kindNav">
+        <div class="nav-label">WORKSPACE</div>
+        <button class="nav-btn active" data-kind="all"><span class="nav-btn-left" data-ico="grid"><span>All Assets</span></span><span class="nav-count" id="cntAll">0</span></button>
+        <button class="nav-btn" data-kind="outfit"><span class="nav-btn-left" data-ico="outfit"><span>Outfit Sets</span></span><span class="nav-count" id="cntOutfit">0</span></button>
+        <button class="nav-btn" data-kind="groom"><span class="nav-btn-left" data-ico="groom"><span>Grooms &amp; Hair</span></span><span class="nav-count" id="cntGroom">0</span></button>
+        <button class="nav-btn" data-kind="animation"><span class="nav-btn-left" data-ico="motion"><span>Animations &amp; Mocap</span></span><span class="nav-count" id="cntAnimation">0</span></button>
+      </nav>
+
+      <div class="sidebar-guide">
+        <div class="nav-label">PIPELINE FLOW</div>
+        <div class="guide-step"><span class="dot dot-concept"></span>Concept &amp; 4-View</div>
+        <div class="guide-step"><span class="dot dot-blender"></span>Blender Fit &amp; BVH Masks</div>
+        <div class="guide-step"><span class="dot dot-ue5"></span>UE 5.9 Import &amp; Mutable CO</div>
+        <div class="guide-step"><span class="dot dot-qa"></span>48-Case Animated QA</div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="env-status">
+          <span class="live-dot" id="wsDot"></span>
+          <span id="wsLabel">Connecting...</span>
+        </div>
+        <div class="tool-pills" id="toolPills"></div>
+        <button class="btn btn-ghost btn-full" id="btnUeHealth" data-ico="pulse">UE 5.9 Health Check</button>
+      </div>
+    </aside>
+
+    <!-- Full-Width Main Canvas -->
+    <div class="hub-main">
+      <header class="hub-topbar">
+        <div class="topbar-left" id="topbarContext"></div>
+        <div class="topbar-right">
+          <button class="active-job-pill hidden" id="activeJobPill" title="Click to inspect live running job logs"></button>
+          <input type="search" id="searchInput" class="search-input" placeholder="Search assets, tags..." />
+          <button class="btn btn-ghost" id="btnRefresh" data-ico="refresh">Refresh</button>
+          <button class="btn btn-ghost" id="btnToggleJobs" data-ico="terminal">Jobs <span class="badge badge-muted" id="jobBadge">0</span></button>
+          <button class="btn btn-primary" id="btnNewAsset" data-ico="plus">New Pack</button>
+        </div>
+      </header>
+
+      <main class="hub-canvas" id="mainCanvas"></main>
+
+      <!-- Collapsible Live Job Console Drawer (stays hidden when idle) -->
+      <section class="job-drawer hidden-idle" id="jobDrawer">
+        <div class="drawer-header" id="drawerHeader">
+          <span class="drawer-title">Live Pipeline Jobs &amp; Logs</span>
+          <span class="drawer-status" id="drawerStatus">Idle</span>
+          <button class="btn btn-xs btn-ghost" id="btnCloseDrawer" data-ico="close">Close</button>
+        </div>
+        <div class="drawer-body">
+          <div class="job-list" id="jobList"></div>
+          <pre class="job-console" id="jobConsole">No job selected.</pre>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Lightbox Modal -->
+  <div class="modal-backdrop hidden" id="lightboxModal">
+    <div class="lightbox-frame">
+      <div class="lightbox-bar">
+        <span id="lightboxTitle"></span>
+        <button class="btn btn-xs btn-ghost" id="btnCloseLightbox">Close (Esc)</button>
+      </div>
+      <img id="lightboxImg" alt="Preview" />
+    </div>
+  </div>
+
+  <!-- New Asset Pack Modal -->
+  <div class="modal-backdrop hidden" id="newAssetModal">
+    <form class="modal-card" id="newAssetForm">
+      <div class="modal-head">
+        <div class="modal-title">Create Standardized Asset Pack</div>
+        <button type="button" class="btn btn-xs btn-ghost" id="btnCloseNew" data-ico="close" title="Close"></button>
+      </div>
+      <label class="field-label">Asset Name
+        <input type="text" name="name" required placeholder="e.g. Wudang Jade Robe" />
+      </label>
+      <div class="field-row">
+        <label class="field-label">Type
+          <select name="kind" class="styled-select">
+            <option value="outfit">Outfit Set (5 Parts)</option>
+            <option value="groom">Groom (Hair / Beard)</option>
+            <option value="animation">Animation / Mocap Pack</option>
+          </select>
+        </label>
+        <label class="field-label">Category
+          <input type="text" name="category" value="Sect Robe" />
+        </label>
+      </div>
+      <label class="field-label">Description
+        <textarea name="description" rows="2" placeholder="Short design or pipeline notes..."></textarea>
+      </label>
+      <div class="field-row checks">
+        <label class="check-pill"><input type="checkbox" name="male_enabled" checked /><span>Male</span></label>
+        <label class="check-pill"><input type="checkbox" name="female_enabled" checked /><span>Female</span></label>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="btnCancelNew" data-ico="close">Cancel</button>
+        <button type="submit" class="btn btn-primary" data-ico="plus">Create Pack</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="toast-stack" id="toastStack"></div>
+
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/store.js"></script>
+  <script src="/static/js/router.js"></script>
+  <script src="/static/js/icons.js"></script>
+  <script src="/static/js/stepper_view.js"></script>
+  <script src="/static/js/parts_view.js"></script>
+  <script src="/static/js/catalog_view.js"></script>
+  <script src="/static/js/detail_view.js"></script>
+  <script src="/static/js/job_drawer.js"></script>
+  <script src="/static/js/modals.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "id": "demon_sect_elder",
+  "name": "Demon Sect Elder",
+  "kind": "outfit",
+  "category": "Elder Regalia",
+  "description": "High-ranking Demon Sect Elder regalia concept pack queued for Blender blockout & fit.",
+  "raw_dir_rel": "RawAssets/03_Outfits/DemonSectElder",
+  "ue_content_dir_rel": "Content/MurimSim/Outfits/DemonSectElder",
+  "genders": {
+    "male": { "enabled": true, "blend_rel": "", "body_obj": "SK_Male_MH_Body", "slot_objs": {}, "mask_names": {} },
+    "female": { "enabled": true, "blend_rel": "", "body_obj": "SK_Female_MH_Body", "slot_objs": {}, "mask_names": {} }
+  },
+  "slots": ["head", "torso", "hands", "legs", "feet"],
+  "tags": ["ConceptReady"],
+  "ue_option_name": "DemonSectElder"
+}
