@@ -45,11 +45,21 @@ Use the **5 canonical outfit slot tokens** everywhere (`Head`, `Torso`, `Hands`,
 | Hair / Groom SkeletalMesh | `MH_SK_Hair_<Name>` · `MH_SK_Beard_<Name>` | `MH_SK_Hair_Murim_HighPonytail_01` |
 | Animation / AnimBP | `AS_<Pack>_<Clip>` · `ABP_<Name>` | `AS_GASP_Run`, `ABP_MurimHair_KawaiiPostProcess` |
 
-## 5. Hybrid Groom QA Policy & Verification Gate
+## 5. Hybrid Groom QA Policy, Texture Budget & Verification Gate
 - **Hybrid Groom Inspection (Mandatory):** Groom fit QA (Hair, Beard, Mustache, Eyebrows) MUST always be performed **hybrid** (automated 3D screening + visual inspection):
   1. **Automated 3D Screening:** Blender `audit_haircards_aaa_gate.py` for `.blend`-authored grooms and UE 5.9 C++ `AuditLiveGroomFit3D` (`Pipeline/scripts/ue5/run_groom_fit_audit.py`) across Base + Morph Stress poses (`Base`, `SubId_Mix`, `Heavy_Wide`, `Gaunt_Narrow`).
   2. **Visual Verification Gate:** NEVER delete, prune, or edit a groom from raw 3D metrics alone — always inspect the flagged candidates on Neutral Studio Contact Sheets / angled 3D debug-marker shots first to separate true floating/scalp defects from benign ear-pinna or nose-wing contact.
   3. **Non-Destructive Haircard Seating:** Fix floating haircards in Blender with `Pipeline/scripts/blender/seat_haircards_to_head.py` (per-island rigid root seating preserving curl shape & all MorphTargets), re-import to UE5, recompile CO, and confirm live in PIE.
+- **Hair & Facial Groom LOD0 Texture & Atlas Standard** (enforced by `Pipeline/scripts/ue5/check_groom_texture_budget.py` + `check_groom_material_parity.py`):
+  - **LOD0 Resolution Caps (Texel-Density Hierarchy):**
+    - `Hair` (`*_Attr`): **`<= 2048`** (`Tangent <= 512`)
+    - `Beard` / `Goatee` (`*_Attr`): **`<= 1024`** (`Tangent <= 256`)
+    - `Mustache` / `Eyebrows` (`*_Attr`): **`<= 512`** (`Tangent <= 256`)
+    - `ScalpRoot` & `Eyelashes`: **`<= 512`**
+    - All `Attr`/`Tangent` maps MUST be linear (`sRGB = False`, `TC_BC7` / `TC_Masks`). Visual-QA-justified exceptions may only be recorded in `DOCUMENTED_EXCEPTIONS`.
+  - **Two-Tier Atlas & 2× SSAA Policy:**
+    - *Existing Epic MetaHuman Grooms:* Keep per-style UV layouts; apply non-destructive UE `MaxTextureSize` caps (UE performs SSAA downsampling from 4K source and strips source data at Cook so shipped builds stay lean).
+    - *New Custom Murim Grooms:* MUST map haircards onto shared **Master Strand Atlases** (`T_MurimHair_Master_*` 2K / `T_MurimFacial_Master_*` 1K), baked at **2× SSAA** in `RawAssets/` and externally Lanczos-downscaled to target LOD0 resolution before UE5 import so neither Cooked builds nor Editor `Content/` bloat.
 - Pipeline details: [Pipeline/AGENTS.md](Pipeline/AGENTS.md)
 - C++ details: [Source/MutableSample/AGENTS.md](Source/MutableSample/AGENTS.md)
 - Run automated standard & API gates after edits:

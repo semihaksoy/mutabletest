@@ -33,7 +33,8 @@ Pipeline/
 │   │   ├── run_mask_hole_anim_qa_gate.py  # 48-scenario Leave-One-Out + Animated Mask QA
 │   │   ├── run_cpp_clothing_audit_ue5.py  # 22-scenario Chaos Cloth & Penetration QA
 │   │   ├── run_groom_fit_audit.py         + {groom_audit_ue_ops, groom_audit_contact_sheet}.py (Hybrid 3D + visual Groom QA)
-│   │   ├── check_groom_material_parity.py # Automated 79-MI Marschner shader parity audit & fixer
+│   │   ├── check_groom_material_parity.py # Automated 79-MI Marschner shader & ScalpRoot parity gate
+│   │   ├── check_groom_texture_budget.py  # Automated LOD0 Groom MaxTextureSize & sRGB budget gate (2048/1024/512)
 │   │   └── run_hair_runtime_qa_gate.py    # Live hairline & headgear-hide QA
 │   └── cascadeur/              # Mocap / Cascadeur batch helpers
 └── hub/
@@ -63,3 +64,4 @@ Pipeline/
 - **Generate Masks:** `blender --background <set.blend> --python Pipeline/scripts/blender/generate_body_remove_masks.py -- ...`
 - **48-Scenario Mask QA:** `Pipeline\.venv\Scripts\python.exe Pipeline/scripts/ue5/run_mask_hole_anim_qa_gate.py --outfit CrimsonAssassin`
 - **Hybrid Groom Fit QA (3D Scan + Contact Sheets):** `Pipeline\.venv\Scripts\python.exe Pipeline/scripts/ue5/run_groom_fit_audit.py` *(always pair 3D metrics with visual Contact Sheet review before editing/pruning grooms)*
+- **Groom Material & Texture Budget Gates:** `Pipeline\.venv\Scripts\python.exe Pipeline/scripts/ue5/check_groom_material_parity.py` & `check_groom_texture_budget.py` *(use `--apply` to enforce LOD0 `2048/1024/512` caps)*
