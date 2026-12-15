@@ -1,6 +1,6 @@
 #include "UI/MurimLobbyWebUI_Internal.h"
 
-DEFINE_LOG_CATEGORY_STATIC(LogMurimWebUI, Log, All);
+DEFINE_LOG_CATEGORY(LogMurimWebUI);
 
 static FAutoConsoleCommandWithWorld GCmdMurimReloadUI(
 	TEXT("murim.ReloadUI"),

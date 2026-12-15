@@ -1,0 +1,234 @@
+{
+  "Male": {
+    "Base": {
+      "category": "Eyelashes",
+      "status": "PASS",
+      "reason": "",
+      "verts": 2144,
+      "tris": 1722,
+      "poke_verts": 0,
+      "severe_poke_verts": 0,
+      "max_poke_mm": 0.0,
+      "p95_poke_mm": 0.0,
+      "root_min_mm": 0.0,
+      "root_p05_mm": 0.11,
+      "root_p10_mm": 0.27,
+      "root_p25_mm": 1.25,
+      "buried_pct": 0.0,
+      "slots": [
+        "M_MurimChar_Eyelashes"
+      ]
+    },
+    "Blink_50": {
+      "category": "Eyelashes",
+      "status": "PASS",
+      "reason": "",
+      "verts": 2144,
+      "tris": 1722,
+      "poke_verts": 0,
+      "severe_poke_verts": 0,
+      "max_poke_mm": 0.0,
+      "p95_poke_mm": 0.0,
+      "root_min_mm": 0.01,
+      "root_p05_mm": 0.24,
+      "root_p10_mm": 0.39,
+      "root_p25_mm": 1.12,
+      "buried_pct": 0.0,
+      "slots": [
+        "M_MurimChar_Eyelashes"
+      ]
+    },
+    "Blink_100": {
+      "category": "Eyelashes",
+      "status": "PASS",
+      "reason": "",
+      "verts": 2144,
+      "tris": 1722,
+      "poke_verts": 0,
+      "severe_poke_verts": 0,
+      "max_poke_mm": 0.0,
+      "p95_poke_mm": 0.0,
+      "root_min_mm": 0.0,
+      "root_p05_mm": 0.07,
+      "root_p10_mm": 0.17,
+      "root_p25_mm": 0.69,
+      "buried_pct": 0.0,
+      "slots": [
+        "M_MurimChar_Eyelashes"
+      ]
+    },
+    "EyeSize_Max": {
+      "category": "Eyelashes",
+      "status": "PASS",
+      "reason": "",
+      "verts": 2144,
+      "tris": 1722,
+      "poke_verts": 0,
+      "severe_poke_verts": 0,
+      "max_poke_mm": 0.0,
+      "p95_poke_mm": 0.0,
+      "root_min_mm": 0.0,
+      "root_p05_mm": 0.2,
+      "root_p10_mm": 0.37,
+      "root_p25_mm": 1.35,
+      "buried_pct": 0.0,
+      "slots": [
+        "M_MurimChar_Eyelashes"
+      ]
+    },
+    "EyeSize_Min": {
+      "category": "Eyelashes",
+      "status": "PASS",
+      "reason": "",
+      "verts": 2144,
+      "tris": 1722,
+      "poke_verts": 0,
+      "severe_poke_verts": 0,
+      "max_poke_mm": 0.0,
+      "p95_poke_mm": 0.0,
+      "root_min_mm": 0.0,
+      "root_p05_mm": 0.15,
+      "root_p10_mm": 0.28,
+      "root_p25_mm": 0.93,
+      "buried_pct": 0.2,
+      "slots": [
+        "M_MurimChar_Eyelashes"
+      ]
+    },
+    "Heavy_Wide": {
+      "category": "Eyelashes",
+      "status": "PASS",
+      "reason": "",
+      "verts": 2144,
+      "tris": 1722,
+      "poke_verts": 0,
+      "severe_poke_verts": 0,
+      "max_poke_mm": 0.0,
+      "p95_poke_mm": 0.0,
+      "root_min_mm": 0.0,
+      "root_p05_mm": 0.11,
+      "root_p10_mm": 0.26,
+      "root_p25_mm": 1.26,
+      "buried_pct": 0.0,
+      "slots": [
+        "M_MurimChar_Eyelashes"
+      ]
+    }
+  },
+  "Female": {
+    "Base": {
+      "category": "Eyelashes",
+      "status": "PASS",
+      "reason": "",
+      "verts": 2144,
+      "tris": 1722,
+      "poke_verts": 0,
+      "severe_poke_verts": 0,
+      "max_poke_mm": 0.0,
+      "p95_poke_mm": 0.0,
+      "root_min_mm": 0.0,
+      "root_p05_mm": 0.1,
+      "root_p10_mm": 0.25,
+      "root_p25_mm": 1.15,
+      "buried_pct": 0.0,
+      "slots": [
+        "M_MurimChar_Eyelashes"
+      ]
+    },
+    "Blink_50": {
+      "category": "Eyelashes",
+      "status": "PASS",
+      "reason": "",
+      "verts": 2144,
+      "tris": 1722,
+      "poke_verts": 0,
+      "severe_poke_verts": 0,
+      "max_poke_mm": 0.0,
+      "p95_poke_mm": 0.0,
+      "root_min_mm": 0.0,
+      "root_p05_mm": 0.24,
+      "root_p10_mm": 0.38,
+      "root_p25_mm": 1.02,
+      "buried_pct": 0.0,
+      "slots": [
+        "M_MurimChar_Eyelashes"
+      ]
+    },
+    "Blink_100": {
+      "category": "Eyelashes",
+      "status": "PASS",
+      "reason": "",
+      "verts": 2144,
+      "tris": 1722,
+      "poke_verts": 0,
+      "severe_poke_verts": 0,
+      "max_poke_mm": 0.0,
+      "p95_poke_mm": 0.0,
+      "root_min_mm": 0.0,
+      "root_p05_mm": 0.07,
+      "root_p10_mm": 0.16,
+      "root_p25_mm": 0.61,
+      "buried_pct": 0.0,
+      "slots": [
+        "M_MurimChar_Eyelashes"
+      ]
+    },
+    "EyeSize_Max": {
+      "category": "Eyelashes",
+      "status": "PASS",
+      "reason": "",
+      "verts": 2144,
+      "tris": 1722,
+      "poke_verts": 0,
+      "severe_poke_verts": 0,
+      "max_poke_mm": 0.0,
+      "p95_poke_mm": 0.0,
+      "root_min_mm": 0.0,
+      "root_p05_mm": 0.17,
+      "root_p10_mm": 0.31,
+      "root_p25_mm": 1.25,
+      "buried_pct": 0.0,
+      "slots": [
+        "M_MurimChar_Eyelashes"
+      ]
+    },
+    "EyeSize_Min": {
+      "category": "Eyelashes",
+      "status": "PASS",
+      "reason": "",
+      "verts": 2144,
+      "tris": 1722,
+      "poke_verts": 0,
+      "severe_poke_verts": 0,
+      "max_poke_mm": 0.0,
+      "p95_poke_mm": 0.0,
+      "root_min_mm": 0.0,
+      "root_p05_mm": 0.13,
+      "root_p10_mm": 0.27,
+      "root_p25_mm": 0.9,
+      "buried_pct": 0.0,
+      "slots": [
+        "M_MurimChar_Eyelashes"
+      ]
+    },
+    "Heavy_Wide": {
+      "category": "Eyelashes",
+      "status": "PASS",
+      "reason": "",
+      "verts": 2144,
+      "tris": 1722,
+      "poke_verts": 0,
+      "severe_poke_verts": 0,
+      "max_poke_mm": 0.0,
+      "p95_poke_mm": 0.0,
+      "root_min_mm": 0.0,
+      "root_p05_mm": 0.1,
+      "root_p10_mm": 0.25,
+      "root_p25_mm": 1.15,
+      "buried_pct": 0.0,
+      "slots": [
+        "M_MurimChar_Eyelashes"
+      ]
+    }
+  }
+}

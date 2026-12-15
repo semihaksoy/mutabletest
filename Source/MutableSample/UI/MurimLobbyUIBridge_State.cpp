@@ -1,7 +1,5 @@
 #include "UI/MurimLobbyWebUI_Internal.h"
 
-DEFINE_LOG_CATEGORY_STATIC(LogMurimWebUI, Log, All);
-
 // ============================================================================
 // UMurimLobbyUIBridge — Full State Snapshots, State Switching & Enum Cycling
 // ============================================================================
@@ -235,6 +233,7 @@ FString UMurimLobbyUIBridge::GetStudioStatusJson()
 	Studio->SetBoolField(TEXT("leftCollapsed"), OwnerSubsystem->IsLeftCollapsed());
 	Studio->SetBoolField(TEXT("rightCollapsed"), OwnerSubsystem->IsRightCollapsed());
 	Studio->SetStringField(TEXT("camPreset"), OwnerSubsystem->GetCurrentCameraPreset());
+	Studio->SetStringField(TEXT("lightingPreset"), OwnerSubsystem->GetCurrentLightingPreset());
 	Studio->SetNumberField(TEXT("camYaw"), OwnerSubsystem->GetCameraRelYawDeg());
 	Studio->SetNumberField(TEXT("camPitch"), OwnerSubsystem->GetCameraOrbitPitchDeg());
 	Studio->SetNumberField(TEXT("camPanX"), OwnerSubsystem->GetCameraPanRightCm());

@@ -15,7 +15,7 @@
 #include "Rendering/SkinWeightVertexBuffer.h"
 #include "RenderingThread.h"
 
-DEFINE_LOG_CATEGORY_STATIC(LogMurimClothSync, Log, All);
+DEFINE_LOG_CATEGORY_STATIC(LogMurimClothReshape, Log, All);
 
 static void UploadRebuiltClothVertexBuffer(
 	USkeletalMeshComponent* SkeletalMeshComponent,
@@ -70,7 +70,7 @@ bool UMurimMutableTestLibrary::SyncClothToReshapedMutableMesh(USkeletalMeshCompo
 	const uint32 TotalVBVerts = PosVB.GetNumVertices();
 	if (TotalVBVerts == 0 || !PosVB.GetAllowCPUAccess())
 	{
-		UE_LOG(LogMurimClothSync, Error, TEXT("SyncClothToReshapedMutableMesh: LOD0 PosVB has no CPU access on '%s'!"), *SkelMesh->GetName());
+		UE_LOG(LogMurimClothReshape, Error, TEXT("SyncClothToReshapedMutableMesh: LOD0 PosVB has no CPU access on '%s'!"), *SkelMesh->GetName());
 		return false;
 	}
 	const FSkinWeightVertexBuffer& SkinWeightBuf = LOD0.SkinWeightVertexBuffer;
@@ -264,7 +264,7 @@ bool UMurimMutableTestLibrary::SyncClothToReshapedMutableMesh(USkeletalMeshCompo
 		}
 		else { ClothAsset->PhysicsAsset = nullptr; }
 
-		UE_LOG(LogMurimClothSync, Display,
+		UE_LOG(LogMurimClothReshape, Display,
 			TEXT("SyncClothToReshapedMutableMesh: '%s' Type=%s Preset=%s SelfCol=%d Wind=%.2f verts=%d/%d fixed=%d (seam=%d/%d bnd=%d) unmapped=%d Z=[%.1f..%.1f] | %s | Bones=[%s] | Capsules=%s [%s]"),
 			*ClothAsset->GetName(), GarmentTypeToString(GarmentType), GetFabricPresetValues(FabricPreset).Name,
 			bEnableSelfCol ? 1 : 0, CVars.WindScale, UpdatedVerts, NumSimVerts, PhysMesh.NumFixedVerts,

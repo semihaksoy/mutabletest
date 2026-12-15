@@ -175,6 +175,10 @@ public:
 	UFUNCTION()
 	FString ResetCameraPan();
 
+	/** Switches studio lookdev lighting & backdrop preset: studio, daylight, lantern. */
+	UFUNCTION()
+	FString SetLightingPreset(const FString& PresetName);
+
 	/** Runs native C++ 3D Clothing & Capsule QA Auditor live on current character pose. */
 	UFUNCTION()
 	FString RunQuick3DAudit(bool bDrawMarkers);
@@ -242,6 +246,8 @@ public:
 	bool IsLeftCollapsed() const { return bLeftCollapsed; }
 	bool IsRightCollapsed() const { return bRightCollapsed; }
 	const FString& GetCurrentCameraPreset() const { return CurrentCamPreset; }
+	const FString& GetCurrentLightingPreset() const { return CurrentLightingPreset; }
+	bool ApplyLightingPreset(const FString& PresetName);
 	float GetInitialCharacterYaw() const { return InitialCharYaw; }
 	float GetCameraRelYawDeg() const { return LastSentCamYaw; }
 	float GetCameraOrbitPitchDeg() const { return CurrentOrbitPitchDeg; }
@@ -339,6 +345,7 @@ private:
 	bool bDrawCapsules = false;
 	bool bBackstopEnabled = true;
 	FString CurrentCamPreset = TEXT("front");
+	FString CurrentLightingPreset = TEXT("studio");
 	bool bCapturedInitialYaw = false;
 	float InitialCharYaw = 0.0f;
 

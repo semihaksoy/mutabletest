@@ -230,6 +230,7 @@
     });
     camSec.appendChild(zoomRow);
     container.appendChild(camSec);
+    if (global.MurimStudioLighting) container.appendChild(global.MurimStudioLighting.createSection(ctx));
   }
 
   function renderPhysicsTab(container, ctx) {

@@ -1,7 +1,5 @@
 #include "UI/MurimLobbyWebUI_Internal.h"
 
-DEFINE_LOG_CATEGORY_STATIC(LogMurimWebUI, Log, All);
-
 FString UMurimLobbyUIBridge::ApplyOutfitPreset(const FString& PresetId)
 {
 	UCustomizableObjectInstance* COI = OwnerSubsystem ? OwnerSubsystem->ResolveCOInstance() : nullptr;

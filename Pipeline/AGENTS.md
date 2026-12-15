@@ -23,6 +23,7 @@ Pipeline/
 │   │   ├── transfer_male_to_female.py     + transfer/{transfer_ops, visual_qa}.py
 │   │   ├── align_tripo_hair_mold.py       + hair_mold/{alignment, conformance, scalp_holes, qa_metrics, render_views}.py
 │   │   ├── rig_and_export_haircards_ue59.py + hair_rig/{mesh_builder, bone_skinning, morph_and_lod, stress_and_export}.py
+│   │   ├── seat_haircards_to_head.py      # Per-island rigid root seating onto Base HeadSkin (preserves morphs & curls)
 │   │   └── audit_haircards_aaa_gate.py    + hair_audit/{skin_bvh, island_metrics, flow_and_gates1_8, gate9_scalp_seams, gate10_overdraw, visual_renders}.py
 │   ├── ue5/                    # Active UE 5.9 MCP / Python workers
 │   │   ├── mcp_client.py                  # Shared lightweight UE 5.9 MCP HTTP client
@@ -31,6 +32,8 @@ Pipeline/
 │   │   ├── reimport_masks_and_compile.py  # Reimport BVH mask FBXs & recompile COs
 │   │   ├── run_mask_hole_anim_qa_gate.py  # 48-scenario Leave-One-Out + Animated Mask QA
 │   │   ├── run_cpp_clothing_audit_ue5.py  # 22-scenario Chaos Cloth & Penetration QA
+│   │   ├── run_groom_fit_audit.py         + {groom_audit_ue_ops, groom_audit_contact_sheet}.py (Hybrid 3D + visual Groom QA)
+│   │   ├── check_groom_material_parity.py # Automated 79-MI Marschner shader parity audit & fixer
 │   │   └── run_hair_runtime_qa_gate.py    # Live hairline & headgear-hide QA
 │   └── cascadeur/              # Mocap / Cascadeur batch helpers
 └── hub/
@@ -59,3 +62,4 @@ Pipeline/
 - **Register Child-CO (Dry-Run):** `Pipeline\.venv\Scripts\python.exe Pipeline/scripts/ue5/register_outfit_child_co.py --asset-id ronin --dry-run`
 - **Generate Masks:** `blender --background <set.blend> --python Pipeline/scripts/blender/generate_body_remove_masks.py -- ...`
 - **48-Scenario Mask QA:** `Pipeline\.venv\Scripts\python.exe Pipeline/scripts/ue5/run_mask_hole_anim_qa_gate.py --outfit CrimsonAssassin`
+- **Hybrid Groom Fit QA (3D Scan + Contact Sheets):** `Pipeline\.venv\Scripts\python.exe Pipeline/scripts/ue5/run_groom_fit_audit.py` *(always pair 3D metrics with visual Contact Sheet review before editing/pruning grooms)*

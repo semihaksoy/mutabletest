@@ -25,6 +25,7 @@ Always follow these placement and coding rules when creating or editing files in
 5. **Canonical File Naming (Zero Version Suffixes `_v2`/`_v11`):**
    - Use ONLY the 5 canonical outfit slots: `Head`, `Torso`, `Hands`, `Legs`, `Feet` (never `Boots`/`Pants`/`Helmet`).
    - Meshes: `SK_<M|F>_<Slot>_<Set>` · Masks: `SK_Mask_<Set>_Under<Slot>_<M|F>` · Textures: `T_<Set>_<Slot>_<BC|N|ORM|TintMask>` · Materials: `MI_<Set>_<Slot>` · Child-CO: `CO_<Set>_<M|F>` · Master Blends: `<set_snake>_<m|f>.blend` · Grooms: `MH_SK_Hair_<Name>`.
-6. **Verification:**
+6. **Verification & Hybrid Groom QA:**
+   - Groom fit inspection (Hair/Beard/Mustache/Eyebrows) MUST be **hybrid**: automated 3D screening (`AuditLiveGroomFit3D` / `run_groom_fit_audit.py` + Blender `audit_haircards_aaa_gate.py`) followed by mandatory visual confirmation (Neutral Studio Contact Sheet / angled debug shots) before modifying or pruning any groom.
    - After `Pipeline/` or UI/C++ structure changes, run `Pipeline\.venv\Scripts\python.exe -m pytest Pipeline/hub/tests -v`.
    - After C++ edits, close `UnrealEditor.exe` and compile cleanly via `Build.bat` (no persistent `.patch_*.dll`).

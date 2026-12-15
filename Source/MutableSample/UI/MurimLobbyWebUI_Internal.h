@@ -53,6 +53,8 @@
 #include "Widgets/SOverlay.h"
 
 
+DECLARE_LOG_CATEGORY_EXTERN(LogMurimWebUI, Log, All);
+
 namespace MurimWebUIInternal
 {
 	static FString SerializeJsonObject(const TSharedRef<FJsonObject>& Obj)

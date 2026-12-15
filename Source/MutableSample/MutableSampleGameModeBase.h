@@ -8,11 +8,14 @@
 #include "MutableSampleGameModeBase.generated.h"
 
 /**
- * 
+ * Native studio Lobby GameMode: disables default checkered ADefaultPawn spawning
+ * so only the level's Studio CameraActor and BP_MurimCharacterActor are visible.
  */
 UCLASS()
 class MUTABLESAMPLE_API AMutableSampleGameModeBase : public AGameModeBase
 {
 	GENERATED_BODY()
-	
+
+public:
+	AMutableSampleGameModeBase();
 };

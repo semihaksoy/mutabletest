@@ -1,0 +1,1771 @@
+{
+  "summary": {
+    "eyebrows_male": 18,
+    "eyebrows_female": 18,
+    "beards_male": 14,
+    "mustaches_male": 12,
+    "eyelashes_cases": 16,
+    "sheets": [
+      "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\01_eyebrows_male_18.png",
+      "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\02_eyebrows_female_18.png",
+      "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\03_beards_male_14.png",
+      "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\04_mustaches_male_12.png",
+      "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\05_eyelashes_male_female_stress.png"
+    ]
+  },
+  "eb_m": [
+    {
+      "option": "Eyebrows_L_Scraggly",
+      "label": "L_Scraggly",
+      "status": "PASS",
+      "meta": "P05=1.1 P10=1.4mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 1996,
+        "tris": 998,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.07,
+        "root_p05_mm": 1.08,
+        "root_p10_mm": 1.36,
+        "root_p25_mm": 1.77,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_L_Scraggly_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_m_Eyebrows_L_Scraggly.png"
+    },
+    {
+      "option": "Eyebrows_L_Shaded",
+      "label": "L_Shaded",
+      "status": "PASS",
+      "meta": "P05=1.5 P10=1.7mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 2976,
+        "tris": 1488,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.73,
+        "root_p05_mm": 1.49,
+        "root_p10_mm": 1.68,
+        "root_p25_mm": 2.03,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_L_Shaded_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_m_Eyebrows_L_Shaded.png"
+    },
+    {
+      "option": "Eyebrows_M_Dense",
+      "label": "M_Dense",
+      "status": "PASS",
+      "meta": "P05=0.9 P10=1.1mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 3458,
+        "tris": 1804,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.03,
+        "root_p05_mm": 0.86,
+        "root_p10_mm": 1.14,
+        "root_p25_mm": 1.64,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_M_Dense_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_m_Eyebrows_M_Dense.png"
+    },
+    {
+      "option": "Eyebrows_M_Fine",
+      "label": "M_Fine",
+      "status": "PASS",
+      "meta": "P05=0.9 P10=1.3mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 2436,
+        "tris": 1354,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.01,
+        "root_p05_mm": 0.95,
+        "root_p10_mm": 1.31,
+        "root_p25_mm": 1.89,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_M_Fine_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_m_Eyebrows_M_Fine.png"
+    },
+    {
+      "option": "Eyebrows_M_FlatThick",
+      "label": "M_FlatThick",
+      "status": "PASS",
+      "meta": "P05=1.1 P10=1.4mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 3408,
+        "tris": 2092,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.17,
+        "root_p05_mm": 1.13,
+        "root_p10_mm": 1.37,
+        "root_p25_mm": 1.84,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_M_FlatThick_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_m_Eyebrows_M_FlatThick.png"
+    },
+    {
+      "option": "Eyebrows_M_Full",
+      "label": "M_Full",
+      "status": "PASS",
+      "meta": "P05=1.1 P10=1.4mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 2620,
+        "tris": 1322,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.15,
+        "root_p05_mm": 1.13,
+        "root_p10_mm": 1.42,
+        "root_p25_mm": 1.88,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_M_Full_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_m_Eyebrows_M_Full.png"
+    },
+    {
+      "option": "Eyebrows_M_Messy",
+      "label": "M_Messy",
+      "status": "PASS",
+      "meta": "P05=1.1 P10=1.3mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 1928,
+        "tris": 1020,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.08,
+        "root_p05_mm": 1.06,
+        "root_p10_mm": 1.28,
+        "root_p25_mm": 1.66,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_M_Messy_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_m_Eyebrows_M_Messy.png"
+    },
+    {
+      "option": "Eyebrows_M_Natural",
+      "label": "M_Natural",
+      "status": "PASS",
+      "meta": "P05=0.8 P10=1.0mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 1490,
+        "tris": 764,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.25,
+        "root_p05_mm": 0.81,
+        "root_p10_mm": 1.02,
+        "root_p25_mm": 1.59,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_M_Natural_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_m_Eyebrows_M_Natural.png"
+    },
+    {
+      "option": "Eyebrows_M_Shaded",
+      "label": "M_Shaded",
+      "status": "PASS",
+      "meta": "P05=1.7 P10=2.0mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 2000,
+        "tris": 1000,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.94,
+        "root_p05_mm": 1.7,
+        "root_p10_mm": 1.96,
+        "root_p25_mm": 2.25,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_M_Shaded_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_m_Eyebrows_M_Shaded.png"
+    },
+    {
+      "option": "Eyebrows_M_SlightArch",
+      "label": "M_SlightArch",
+      "status": "PASS",
+      "meta": "P05=1.0 P10=1.3mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 2660,
+        "tris": 1660,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.21,
+        "root_p05_mm": 0.98,
+        "root_p10_mm": 1.27,
+        "root_p25_mm": 1.7,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_M_SlightArch_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_m_Eyebrows_M_SlightArch.png"
+    },
+    {
+      "option": "Eyebrows_M_Slit",
+      "label": "M_Slit",
+      "status": "PASS",
+      "meta": "P05=1.2 P10=1.4mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 2508,
+        "tris": 1512,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.2,
+        "root_p05_mm": 1.17,
+        "root_p10_mm": 1.43,
+        "root_p25_mm": 1.95,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_M_Slit_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_m_Eyebrows_M_Slit.png"
+    },
+    {
+      "option": "Eyebrows_M_Swept",
+      "label": "M_Swept",
+      "status": "PASS",
+      "meta": "P05=1.5 P10=1.8mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 2000,
+        "tris": 1000,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.21,
+        "root_p05_mm": 1.54,
+        "root_p10_mm": 1.78,
+        "root_p25_mm": 2.23,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_M_Swept_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_m_Eyebrows_M_Swept.png"
+    },
+    {
+      "option": "Eyebrows_M_Thick",
+      "label": "M_Thick",
+      "status": "PASS",
+      "meta": "P05=1.4 P10=1.6mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 1984,
+        "tris": 992,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.75,
+        "root_p05_mm": 1.45,
+        "root_p10_mm": 1.65,
+        "root_p25_mm": 2.09,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_M_Thick_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_m_Eyebrows_M_Thick.png"
+    },
+    {
+      "option": "Eyebrows_M_Thin",
+      "label": "M_Thin",
+      "status": "PASS",
+      "meta": "P05=1.1 P10=1.4mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 1540,
+        "tris": 770,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.31,
+        "root_p05_mm": 1.14,
+        "root_p10_mm": 1.4,
+        "root_p25_mm": 1.83,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_M_Thin_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_m_Eyebrows_M_Thin.png"
+    },
+    {
+      "option": "Eyebrows_M_Unruly",
+      "label": "M_Unruly",
+      "status": "PASS",
+      "meta": "P05=1.1 P10=1.5mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 2028,
+        "tris": 1014,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.07,
+        "root_p05_mm": 1.14,
+        "root_p10_mm": 1.46,
+        "root_p25_mm": 1.94,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_M_Unruly_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_m_Eyebrows_M_Unruly.png"
+    },
+    {
+      "option": "Eyebrows_M_Wide",
+      "label": "M_Wide",
+      "status": "PASS",
+      "meta": "P05=1.2 P10=1.4mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 1980,
+        "tris": 990,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.1,
+        "root_p05_mm": 1.17,
+        "root_p10_mm": 1.36,
+        "root_p25_mm": 1.76,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_M_Wide_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_m_Eyebrows_M_Wide.png"
+    },
+    {
+      "option": "Eyebrows_S_FlatThin",
+      "label": "S_FlatThin",
+      "status": "PASS",
+      "meta": "P05=1.1 P10=1.4mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 2732,
+        "tris": 1706,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.07,
+        "root_p05_mm": 1.07,
+        "root_p10_mm": 1.38,
+        "root_p25_mm": 1.96,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_S_FlatThin_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_m_Eyebrows_S_FlatThin.png"
+    },
+    {
+      "option": "Eyebrows_S_Shaded",
+      "label": "S_Shaded",
+      "status": "PASS",
+      "meta": "P05=1.5 P10=1.7mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 1984,
+        "tris": 992,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 1.1,
+        "root_p05_mm": 1.48,
+        "root_p10_mm": 1.66,
+        "root_p25_mm": 2.03,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_S_Shaded_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_m_Eyebrows_S_Shaded.png"
+    }
+  ],
+  "eb_f": [
+    {
+      "option": "Eyebrows_L_Scraggly",
+      "label": "L_Scraggly",
+      "status": "PASS",
+      "meta": "P05=1.0 P10=1.2mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 1996,
+        "tris": 998,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.08,
+        "root_p05_mm": 0.99,
+        "root_p10_mm": 1.24,
+        "root_p25_mm": 1.62,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_L_Scraggly_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_f_Eyebrows_L_Scraggly.png"
+    },
+    {
+      "option": "Eyebrows_L_Shaded",
+      "label": "L_Shaded",
+      "status": "PASS",
+      "meta": "P05=1.4 P10=1.6mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 2976,
+        "tris": 1488,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.66,
+        "root_p05_mm": 1.41,
+        "root_p10_mm": 1.59,
+        "root_p25_mm": 1.91,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_L_Shaded_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_f_Eyebrows_L_Shaded.png"
+    },
+    {
+      "option": "Eyebrows_M_Dense",
+      "label": "M_Dense",
+      "status": "PASS",
+      "meta": "P05=0.8 P10=1.1mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 3458,
+        "tris": 1804,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.14,
+        "root_p05_mm": 0.8,
+        "root_p10_mm": 1.08,
+        "root_p25_mm": 1.53,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_M_Dense_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_f_Eyebrows_M_Dense.png"
+    },
+    {
+      "option": "Eyebrows_M_Fine",
+      "label": "M_Fine",
+      "status": "PASS",
+      "meta": "P05=0.9 P10=1.2mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 2436,
+        "tris": 1354,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.03,
+        "root_p05_mm": 0.87,
+        "root_p10_mm": 1.2,
+        "root_p25_mm": 1.73,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_M_Fine_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_f_Eyebrows_M_Fine.png"
+    },
+    {
+      "option": "Eyebrows_M_FlatThick",
+      "label": "M_FlatThick",
+      "status": "PASS",
+      "meta": "P05=1.1 P10=1.3mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 3408,
+        "tris": 2092,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.2,
+        "root_p05_mm": 1.07,
+        "root_p10_mm": 1.29,
+        "root_p25_mm": 1.72,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_M_FlatThick_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_f_Eyebrows_M_FlatThick.png"
+    },
+    {
+      "option": "Eyebrows_M_Full",
+      "label": "M_Full",
+      "status": "PASS",
+      "meta": "P05=1.1 P10=1.3mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 2620,
+        "tris": 1322,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.19,
+        "root_p05_mm": 1.1,
+        "root_p10_mm": 1.34,
+        "root_p25_mm": 1.75,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_M_Full_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_f_Eyebrows_M_Full.png"
+    },
+    {
+      "option": "Eyebrows_M_Messy",
+      "label": "M_Messy",
+      "status": "PASS",
+      "meta": "P05=1.0 P10=1.2mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 1928,
+        "tris": 1020,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.21,
+        "root_p05_mm": 1.01,
+        "root_p10_mm": 1.23,
+        "root_p25_mm": 1.57,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_M_Messy_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_f_Eyebrows_M_Messy.png"
+    },
+    {
+      "option": "Eyebrows_M_Natural",
+      "label": "M_Natural",
+      "status": "PASS",
+      "meta": "P05=0.7 P10=0.9mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 1490,
+        "tris": 764,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.23,
+        "root_p05_mm": 0.74,
+        "root_p10_mm": 0.93,
+        "root_p25_mm": 1.45,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_M_Natural_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_f_Eyebrows_M_Natural.png"
+    },
+    {
+      "option": "Eyebrows_M_Shaded",
+      "label": "M_Shaded",
+      "status": "PASS",
+      "meta": "P05=1.6 P10=1.8mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 2000,
+        "tris": 1000,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.84,
+        "root_p05_mm": 1.6,
+        "root_p10_mm": 1.84,
+        "root_p25_mm": 2.1,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_M_Shaded_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_f_Eyebrows_M_Shaded.png"
+    },
+    {
+      "option": "Eyebrows_M_SlightArch",
+      "label": "M_SlightArch",
+      "status": "PASS",
+      "meta": "P05=0.9 P10=1.2mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 2660,
+        "tris": 1660,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.22,
+        "root_p05_mm": 0.89,
+        "root_p10_mm": 1.2,
+        "root_p25_mm": 1.59,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_M_SlightArch_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_f_Eyebrows_M_SlightArch.png"
+    },
+    {
+      "option": "Eyebrows_M_Slit",
+      "label": "M_Slit",
+      "status": "PASS",
+      "meta": "P05=1.1 P10=1.3mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 2508,
+        "tris": 1512,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.2,
+        "root_p05_mm": 1.06,
+        "root_p10_mm": 1.31,
+        "root_p25_mm": 1.79,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_M_Slit_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_f_Eyebrows_M_Slit.png"
+    },
+    {
+      "option": "Eyebrows_M_Swept",
+      "label": "M_Swept",
+      "status": "PASS",
+      "meta": "P05=1.4 P10=1.6mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 2000,
+        "tris": 1000,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.21,
+        "root_p05_mm": 1.41,
+        "root_p10_mm": 1.63,
+        "root_p25_mm": 2.04,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_M_Swept_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_f_Eyebrows_M_Swept.png"
+    },
+    {
+      "option": "Eyebrows_M_Thick",
+      "label": "M_Thick",
+      "status": "PASS",
+      "meta": "P05=1.3 P10=1.5mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 1984,
+        "tris": 992,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.68,
+        "root_p05_mm": 1.33,
+        "root_p10_mm": 1.51,
+        "root_p25_mm": 1.92,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_M_Thick_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_f_Eyebrows_M_Thick.png"
+    },
+    {
+      "option": "Eyebrows_M_Thin",
+      "label": "M_Thin",
+      "status": "PASS",
+      "meta": "P05=1.1 P10=1.3mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 1540,
+        "tris": 770,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.25,
+        "root_p05_mm": 1.07,
+        "root_p10_mm": 1.34,
+        "root_p25_mm": 1.71,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_M_Thin_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_f_Eyebrows_M_Thin.png"
+    },
+    {
+      "option": "Eyebrows_M_Unruly",
+      "label": "M_Unruly",
+      "status": "PASS",
+      "meta": "P05=1.1 P10=1.4mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 2028,
+        "tris": 1014,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.2,
+        "root_p05_mm": 1.14,
+        "root_p10_mm": 1.4,
+        "root_p25_mm": 1.79,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_M_Unruly_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_f_Eyebrows_M_Unruly.png"
+    },
+    {
+      "option": "Eyebrows_M_Wide",
+      "label": "M_Wide",
+      "status": "PASS",
+      "meta": "P05=1.1 P10=1.3mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 1980,
+        "tris": 990,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.22,
+        "root_p05_mm": 1.11,
+        "root_p10_mm": 1.3,
+        "root_p25_mm": 1.63,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_M_Wide_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_f_Eyebrows_M_Wide.png"
+    },
+    {
+      "option": "Eyebrows_S_FlatThin",
+      "label": "S_FlatThin",
+      "status": "PASS",
+      "meta": "P05=1.1 P10=1.3mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 2732,
+        "tris": 1706,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.2,
+        "root_p05_mm": 1.06,
+        "root_p10_mm": 1.32,
+        "root_p25_mm": 1.81,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_S_FlatThin_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_f_Eyebrows_S_FlatThin.png"
+    },
+    {
+      "option": "Eyebrows_S_Shaded",
+      "label": "S_Shaded",
+      "status": "PASS",
+      "meta": "P05=1.4 P10=1.6mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Eyebrows",
+        "status": "PASS",
+        "reason": "",
+        "verts": 1984,
+        "tris": 992,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 1.05,
+        "root_p05_mm": 1.45,
+        "root_p10_mm": 1.61,
+        "root_p25_mm": 1.9,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Eyebrows_S_Shaded_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eb_f_Eyebrows_S_Shaded.png"
+    }
+  ],
+  "bd_m": [
+    {
+      "option": "Beard_EPIC_Goatee_L_Scraggly",
+      "label": "Goatee_L_Scraggly",
+      "status": "PASS",
+      "meta": "P05=0.4 P10=0.4mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Beard",
+        "status": "PASS",
+        "reason": "",
+        "verts": 6892,
+        "tris": 4430,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.27,
+        "root_p05_mm": 0.36,
+        "root_p10_mm": 0.43,
+        "root_p25_mm": 0.62,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Goatee_L_Scraggly_Attr_001",
+          "M_HE_Goatee_L_Scraggly_Attr_002"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\bd_m_Beard_EPIC_Goatee_L_Scraggly.png"
+    },
+    {
+      "option": "Beard_EPIC_Goatee_L_Wavy",
+      "label": "Goatee_L_Wavy",
+      "status": "PASS",
+      "meta": "P05=0.5 P10=0.5mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Beard",
+        "status": "PASS",
+        "reason": "",
+        "verts": 5505,
+        "tris": 3124,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.46,
+        "root_p05_mm": 0.5,
+        "root_p10_mm": 0.5,
+        "root_p25_mm": 0.5,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Goatee_L_Wavy_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\bd_m_Beard_EPIC_Goatee_L_Wavy.png"
+    },
+    {
+      "option": "Beard_EPIC_Goatee_M_Soulpatch",
+      "label": "Goatee_M_Soulpatch",
+      "status": "PASS",
+      "meta": "P05=0.5 P10=0.5mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Beard",
+        "status": "PASS",
+        "reason": "",
+        "verts": 6192,
+        "tris": 4438,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.46,
+        "root_p05_mm": 0.5,
+        "root_p10_mm": 0.5,
+        "root_p25_mm": 0.5,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Goatee_M_Soulpatch_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\bd_m_Beard_EPIC_Goatee_M_Soulpatch.png"
+    },
+    {
+      "option": "Beard_EPIC_Goatee_S_SoulpatchStrip",
+      "label": "Goatee_S_SoulpatchStrip",
+      "status": "PASS",
+      "meta": "P05=0.5 P10=0.5mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Beard",
+        "status": "PASS",
+        "reason": "",
+        "verts": 3378,
+        "tris": 2156,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.45,
+        "root_p05_mm": 0.5,
+        "root_p10_mm": 0.5,
+        "root_p25_mm": 0.5,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Goatee_S_SoulpatchStrip_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\bd_m_Beard_EPIC_Goatee_S_SoulpatchStrip.png"
+    },
+    {
+      "option": "Beard_EPIC_L_Full",
+      "label": "L_Full",
+      "status": "FAIL",
+      "meta": "P05=0.4 P10=0.4mm | Bur=0% | Pk=23v",
+      "metrics": {
+        "category": "Beard",
+        "status": "FAIL",
+        "reason": "Poke:23v(max 19.3mm)",
+        "verts": 9413,
+        "tris": 5867,
+        "poke_verts": 24,
+        "severe_poke_verts": 23,
+        "max_poke_mm": 19.28,
+        "p95_poke_mm": 19.26,
+        "root_min_mm": 0.26,
+        "root_p05_mm": 0.36,
+        "root_p10_mm": 0.38,
+        "root_p25_mm": 0.62,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Beard_L_Full_Attr_001",
+          "M_HE_Beard_L_Full_Attr_002"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\bd_m_Beard_EPIC_L_Full.png"
+    },
+    {
+      "option": "Beard_EPIC_L_Messy",
+      "label": "L_Messy",
+      "status": "FAIL",
+      "meta": "P05=0.4 P10=0.5mm | Bur=0% | Pk=38v",
+      "metrics": {
+        "category": "Beard",
+        "status": "FAIL",
+        "reason": "Poke:38v(max 18.5mm)",
+        "verts": 10016,
+        "tris": 5122,
+        "poke_verts": 39,
+        "severe_poke_verts": 38,
+        "max_poke_mm": 18.55,
+        "p95_poke_mm": 18.41,
+        "root_min_mm": 0.14,
+        "root_p05_mm": 0.37,
+        "root_p10_mm": 0.46,
+        "root_p25_mm": 0.64,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Beard_L_Messy_Attr_001",
+          "M_HE_Beard_L_Messy_Attr_002"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\bd_m_Beard_EPIC_L_Messy.png"
+    },
+    {
+      "option": "Beard_EPIC_M_Curly",
+      "label": "M_Curly",
+      "status": "PASS",
+      "meta": "P05=0.4 P10=0.4mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Beard",
+        "status": "PASS",
+        "reason": "",
+        "verts": 8588,
+        "tris": 5224,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.28,
+        "root_p05_mm": 0.36,
+        "root_p10_mm": 0.39,
+        "root_p25_mm": 0.61,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Beard_M_Curly_Attr",
+          "M_HE_Beard_M_Curly_Attr_001"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\bd_m_Beard_EPIC_M_Curly.png"
+    },
+    {
+      "option": "Beard_EPIC_M_MuttonChops",
+      "label": "M_MuttonChops",
+      "status": "PASS",
+      "meta": "P05=0.5 P10=0.5mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Beard",
+        "status": "PASS",
+        "reason": "",
+        "verts": 6275,
+        "tris": 3916,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.47,
+        "root_p05_mm": 0.5,
+        "root_p10_mm": 0.5,
+        "root_p25_mm": 0.5,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Beard_M_MuttonChops_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\bd_m_Beard_EPIC_M_MuttonChops.png"
+    },
+    {
+      "option": "Beard_EPIC_M_Pointed",
+      "label": "M_Pointed",
+      "status": "PASS",
+      "meta": "P05=0.5 P10=0.6mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Beard",
+        "status": "PASS",
+        "reason": "",
+        "verts": 5821,
+        "tris": 3460,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.01,
+        "root_p05_mm": 0.52,
+        "root_p10_mm": 0.57,
+        "root_p25_mm": 0.72,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Goatee_M_Pointed_Attr_001",
+          "M_HE_Goatee_M_Pointed_Attr_002"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\bd_m_Beard_EPIC_M_Pointed.png"
+    },
+    {
+      "option": "Beard_EPIC_S_Curly",
+      "label": "S_Curly",
+      "status": "PASS",
+      "meta": "P05=0.5 P10=0.5mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Beard",
+        "status": "PASS",
+        "reason": "",
+        "verts": 4534,
+        "tris": 2480,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.28,
+        "root_p05_mm": 0.52,
+        "root_p10_mm": 0.54,
+        "root_p25_mm": 0.7,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Beard_S_Curly_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\bd_m_Beard_EPIC_S_Curly.png"
+    },
+    {
+      "option": "Beard_EPIC_S_FullStubble",
+      "label": "S_FullStubble",
+      "status": "PASS",
+      "meta": "P05=0.6 P10=0.7mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Beard",
+        "status": "PASS",
+        "reason": "",
+        "verts": 4865,
+        "tris": 2479,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.03,
+        "root_p05_mm": 0.64,
+        "root_p10_mm": 0.65,
+        "root_p25_mm": 0.67,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Beard_S_Full_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\bd_m_Beard_EPIC_S_FullStubble.png"
+    },
+    {
+      "option": "Beard_EPIC_S_PencilThin",
+      "label": "S_PencilThin",
+      "status": "PASS",
+      "meta": "P05=0.5 P10=0.5mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Beard",
+        "status": "PASS",
+        "reason": "",
+        "verts": 7132,
+        "tris": 3566,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.49,
+        "root_p05_mm": 0.5,
+        "root_p10_mm": 0.5,
+        "root_p25_mm": 0.5,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Beard_S_PencilThin_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\bd_m_Beard_EPIC_S_PencilThin.png"
+    },
+    {
+      "option": "Beard_EPIC_S_StubbleChin",
+      "label": "S_StubbleChin",
+      "status": "PASS",
+      "meta": "P05=0.5 P10=0.5mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Beard",
+        "status": "PASS",
+        "reason": "",
+        "verts": 4858,
+        "tris": 2480,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.37,
+        "root_p05_mm": 0.51,
+        "root_p10_mm": 0.54,
+        "root_p25_mm": 0.64,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Goatee_S_ChinStrap_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\bd_m_Beard_EPIC_S_StubbleChin.png"
+    },
+    {
+      "option": "Beard_EPIC_S_Uneven",
+      "label": "S_Uneven",
+      "status": "PASS",
+      "meta": "P05=0.5 P10=0.6mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Beard",
+        "status": "PASS",
+        "reason": "",
+        "verts": 4452,
+        "tris": 2480,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.0,
+        "root_p05_mm": 0.52,
+        "root_p10_mm": 0.55,
+        "root_p25_mm": 0.72,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Beard_S_Uneven_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\bd_m_Beard_EPIC_S_Uneven.png"
+    }
+  ],
+  "ms_m": [
+    {
+      "option": "Mustache_EPIC_L_Full",
+      "label": "L_Full",
+      "status": "PASS",
+      "meta": "P05=0.5 P10=0.5mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Mustache",
+        "status": "PASS",
+        "reason": "",
+        "verts": 2142,
+        "tris": 1124,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.27,
+        "root_p05_mm": 0.5,
+        "root_p10_mm": 0.5,
+        "root_p25_mm": 0.5,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Mustache_L_Full_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\ms_m_Mustache_EPIC_L_Full.png"
+    },
+    {
+      "option": "Mustache_EPIC_L_Handlebar",
+      "label": "L_Handlebar",
+      "status": "PASS",
+      "meta": "P05=0.5 P10=0.5mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Mustache",
+        "status": "PASS",
+        "reason": "",
+        "verts": 1430,
+        "tris": 1120,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.49,
+        "root_p05_mm": 0.5,
+        "root_p10_mm": 0.5,
+        "root_p25_mm": 0.68,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Mustache_L_Handlebar_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\ms_m_Mustache_EPIC_L_Handlebar.png"
+    },
+    {
+      "option": "Mustache_EPIC_L_Messy",
+      "label": "L_Messy",
+      "status": "FAIL",
+      "meta": "P05=0.5 P10=0.5mm | Bur=0% | Pk=8v",
+      "metrics": {
+        "category": "Mustache",
+        "status": "FAIL",
+        "reason": "Poke:8v(max 12.4mm)",
+        "verts": 1586,
+        "tris": 1064,
+        "poke_verts": 9,
+        "severe_poke_verts": 8,
+        "max_poke_mm": 12.4,
+        "p95_poke_mm": 12.4,
+        "root_min_mm": 0.0,
+        "root_p05_mm": 0.5,
+        "root_p10_mm": 0.5,
+        "root_p25_mm": 0.59,
+        "buried_pct": 0.1,
+        "slots": [
+          "M_HE_Mustache_L_Messy_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\ms_m_Mustache_EPIC_L_Messy.png"
+    },
+    {
+      "option": "Mustache_EPIC_L_Scraggly",
+      "label": "L_Scraggly",
+      "status": "PASS",
+      "meta": "P05=0.5 P10=0.5mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Mustache",
+        "status": "PASS",
+        "reason": "",
+        "verts": 4460,
+        "tris": 2298,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.47,
+        "root_p05_mm": 0.5,
+        "root_p10_mm": 0.5,
+        "root_p25_mm": 0.5,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Mustache_L_Scraggly_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\ms_m_Mustache_EPIC_L_Scraggly.png"
+    },
+    {
+      "option": "Mustache_EPIC_L_Wavy",
+      "label": "L_Wavy",
+      "status": "PASS",
+      "meta": "P05=0.5 P10=0.5mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Mustache",
+        "status": "PASS",
+        "reason": "",
+        "verts": 2852,
+        "tris": 1740,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.49,
+        "root_p05_mm": 0.5,
+        "root_p10_mm": 0.5,
+        "root_p25_mm": 0.5,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Mustache_L_Wavy_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\ms_m_Mustache_EPIC_L_Wavy.png"
+    },
+    {
+      "option": "Mustache_EPIC_M_Curly",
+      "label": "M_Curly",
+      "status": "PASS",
+      "meta": "P05=0.5 P10=0.5mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Mustache",
+        "status": "PASS",
+        "reason": "",
+        "verts": 2986,
+        "tris": 2216,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.47,
+        "root_p05_mm": 0.5,
+        "root_p10_mm": 0.5,
+        "root_p25_mm": 0.5,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Mustache_M_Curly_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\ms_m_Mustache_EPIC_M_Curly.png"
+    },
+    {
+      "option": "Mustache_EPIC_M_Gunslinger",
+      "label": "M_Gunslinger",
+      "status": "PASS",
+      "meta": "P05=0.5 P10=0.5mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Mustache",
+        "status": "PASS",
+        "reason": "",
+        "verts": 2723,
+        "tris": 1898,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.48,
+        "root_p05_mm": 0.5,
+        "root_p10_mm": 0.5,
+        "root_p25_mm": 0.5,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Mustache_M_Gunslinger_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\ms_m_Mustache_EPIC_M_Gunslinger.png"
+    },
+    {
+      "option": "Mustache_EPIC_S_Curly",
+      "label": "S_Curly",
+      "status": "PASS",
+      "meta": "P05=0.5 P10=0.5mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Mustache",
+        "status": "PASS",
+        "reason": "",
+        "verts": 4153,
+        "tris": 2739,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.48,
+        "root_p05_mm": 0.5,
+        "root_p10_mm": 0.5,
+        "root_p25_mm": 0.5,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Mustache_S_Curly_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\ms_m_Mustache_EPIC_S_Curly.png"
+    },
+    {
+      "option": "Mustache_EPIC_S_Full",
+      "label": "S_Full",
+      "status": "PASS",
+      "meta": "P05=0.5 P10=0.5mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Mustache",
+        "status": "PASS",
+        "reason": "",
+        "verts": 2116,
+        "tris": 1176,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.27,
+        "root_p05_mm": 0.5,
+        "root_p10_mm": 0.53,
+        "root_p25_mm": 0.75,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Mustache_S_Full_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\ms_m_Mustache_EPIC_S_Full.png"
+    },
+    {
+      "option": "Mustache_EPIC_S_PencilThin",
+      "label": "S_PencilThin",
+      "status": "PASS",
+      "meta": "P05=0.5 P10=0.5mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Mustache",
+        "status": "PASS",
+        "reason": "",
+        "verts": 4060,
+        "tris": 2320,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.23,
+        "root_p05_mm": 0.48,
+        "root_p10_mm": 0.5,
+        "root_p25_mm": 0.55,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Mustache_S_PencilThin_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\ms_m_Mustache_EPIC_S_PencilThin.png"
+    },
+    {
+      "option": "Mustache_EPIC_S_Stubble",
+      "label": "S_Stubble",
+      "status": "PASS",
+      "meta": "P05=0.5 P10=0.5mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Mustache",
+        "status": "PASS",
+        "reason": "",
+        "verts": 1978,
+        "tris": 1180,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.28,
+        "root_p05_mm": 0.5,
+        "root_p10_mm": 0.53,
+        "root_p25_mm": 0.7,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Mustache_S_ChinStrap_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\ms_m_Mustache_EPIC_S_Stubble.png"
+    },
+    {
+      "option": "Mustache_EPIC_S_Uneven",
+      "label": "S_Uneven",
+      "status": "PASS",
+      "meta": "P05=0.5 P10=0.6mm | Bur=0% | Pk=0v",
+      "metrics": {
+        "category": "Mustache",
+        "status": "PASS",
+        "reason": "",
+        "verts": 1732,
+        "tris": 1180,
+        "poke_verts": 0,
+        "severe_poke_verts": 0,
+        "max_poke_mm": 0.0,
+        "p95_poke_mm": 0.0,
+        "root_min_mm": 0.26,
+        "root_p05_mm": 0.5,
+        "root_p10_mm": 0.55,
+        "root_p25_mm": 0.79,
+        "buried_pct": 0.0,
+        "slots": [
+          "M_HE_Mustache_S_Uneven_Attr"
+        ]
+      },
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\ms_m_Mustache_EPIC_S_Uneven.png"
+    }
+  ],
+  "eyelashes": [
+    {
+      "gender": "Male",
+      "case": "Base",
+      "label": "[M] Base",
+      "status": "PASS",
+      "meta": "EyelashSlot=OK | Neutral",
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eyelash_Male_Base.png"
+    },
+    {
+      "gender": "Male",
+      "case": "Blink_50",
+      "label": "[M] Blink_50",
+      "status": "PASS",
+      "meta": "EyelashSlot=OK | EyeBlink=0.5",
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eyelash_Male_Blink_50.png"
+    },
+    {
+      "gender": "Male",
+      "case": "Blink_100",
+      "label": "[M] Blink_100",
+      "status": "PASS",
+      "meta": "EyelashSlot=OK | EyeBlink=1.0",
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eyelash_Male_Blink_100.png"
+    },
+    {
+      "gender": "Male",
+      "case": "EyeSize_Max",
+      "label": "[M] EyeSize_Max",
+      "status": "PASS",
+      "meta": "EyelashSlot=OK | Sculpt_EyeSize=1.0",
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eyelash_Male_EyeSize_Max.png"
+    },
+    {
+      "gender": "Male",
+      "case": "EyeSize_Min",
+      "label": "[M] EyeSize_Min",
+      "status": "PASS",
+      "meta": "EyelashSlot=OK | Sculpt_EyeSize=-1.0",
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eyelash_Male_EyeSize_Min.png"
+    },
+    {
+      "gender": "Male",
+      "case": "EyeTilt_Pos",
+      "label": "[M] EyeTilt_Pos",
+      "status": "PASS",
+      "meta": "EyelashSlot=OK | Sculpt_EyeTilt=1.0",
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eyelash_Male_EyeTilt_Pos.png"
+    },
+    {
+      "gender": "Male",
+      "case": "Heavy_Wide",
+      "label": "[M] Heavy_Wide",
+      "status": "PASS",
+      "meta": "EyelashSlot=OK | Face_Fat=0.85, Sculpt_BrowRidge=0.7",
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eyelash_Male_Heavy_Wide.png"
+    },
+    {
+      "gender": "Male",
+      "case": "SubId_Mix",
+      "label": "[M] SubId_Mix",
+      "status": "PASS",
+      "meta": "EyelashSlot=OK | SubId_EARef_01=0.65, SubId_EAStr_02=0.35, Face_Gaunt=0.4",
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eyelash_Male_SubId_Mix.png"
+    },
+    {
+      "gender": "Female",
+      "case": "Base",
+      "label": "[F] Base",
+      "status": "PASS",
+      "meta": "EyelashSlot=OK | Neutral",
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eyelash_Female_Base.png"
+    },
+    {
+      "gender": "Female",
+      "case": "Blink_50",
+      "label": "[F] Blink_50",
+      "status": "PASS",
+      "meta": "EyelashSlot=OK | EyeBlink=0.5",
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eyelash_Female_Blink_50.png"
+    },
+    {
+      "gender": "Female",
+      "case": "Blink_100",
+      "label": "[F] Blink_100",
+      "status": "PASS",
+      "meta": "EyelashSlot=OK | EyeBlink=1.0",
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eyelash_Female_Blink_100.png"
+    },
+    {
+      "gender": "Female",
+      "case": "EyeSize_Max",
+      "label": "[F] EyeSize_Max",
+      "status": "PASS",
+      "meta": "EyelashSlot=OK | Sculpt_EyeSize=1.0",
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eyelash_Female_EyeSize_Max.png"
+    },
+    {
+      "gender": "Female",
+      "case": "EyeSize_Min",
+      "label": "[F] EyeSize_Min",
+      "status": "PASS",
+      "meta": "EyelashSlot=OK | Sculpt_EyeSize=-1.0",
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eyelash_Female_EyeSize_Min.png"
+    },
+    {
+      "gender": "Female",
+      "case": "EyeTilt_Pos",
+      "label": "[F] EyeTilt_Pos",
+      "status": "PASS",
+      "meta": "EyelashSlot=OK | Sculpt_EyeTilt=1.0",
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eyelash_Female_EyeTilt_Pos.png"
+    },
+    {
+      "gender": "Female",
+      "case": "Heavy_Wide",
+      "label": "[F] Heavy_Wide",
+      "status": "PASS",
+      "meta": "EyelashSlot=OK | Face_Fat=0.85, Sculpt_BrowRidge=0.7",
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eyelash_Female_Heavy_Wide.png"
+    },
+    {
+      "gender": "Female",
+      "case": "SubId_Mix",
+      "label": "[F] SubId_Mix",
+      "status": "PASS",
+      "meta": "EyelashSlot=OK | SubId_EARef_01=0.65, SubId_EAStr_02=0.35, Face_Gaunt=0.4",
+      "shot": "C:\\Users\\semih\\OneDrive\\Belgeler\\Unreal Projects\\MutableSample\\Pipeline\\qa\\groom_fit\\hybrid_sheets\\raw_shots\\eyelash_Female_SubId_Mix.png"
+    }
+  ]
+}

@@ -1,7 +1,5 @@
 #include "UI/MurimLobbyWebUI_Internal.h"
 
-DEFINE_LOG_CATEGORY_STATIC(LogMurimWebUI, Log, All);
-
 void UMurimLobbyWebUISubsystem::SyncLegacyStateCamera(const FString& StateName)
 {
 	const bool bHeadFocus =

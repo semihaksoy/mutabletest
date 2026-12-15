@@ -56,3 +56,6 @@ Content/MurimSim/Characters/Textures/Hair/
 RawAssets/
 Pipeline/.venv/
 Pipeline/hub/runtime_logs/
+
+# Transient single-frame QA screenshot dumps (keep JSON reports & summary contact sheets)
+Pipeline/qa/**/*_shots/

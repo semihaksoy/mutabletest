@@ -45,7 +45,11 @@ Use the **5 canonical outfit slot tokens** everywhere (`Head`, `Torso`, `Hands`,
 | Hair / Groom SkeletalMesh | `MH_SK_Hair_<Name>` · `MH_SK_Beard_<Name>` | `MH_SK_Hair_Murim_HighPonytail_01` |
 | Animation / AnimBP | `AS_<Pack>_<Clip>` · `ABP_<Name>` | `AS_GASP_Run`, `ABP_MurimHair_KawaiiPostProcess` |
 
-## 5. Sub-Maps & Verification Gate
+## 5. Hybrid Groom QA Policy & Verification Gate
+- **Hybrid Groom Inspection (Mandatory):** Groom fit QA (Hair, Beard, Mustache, Eyebrows) MUST always be performed **hybrid** (automated 3D screening + visual inspection):
+  1. **Automated 3D Screening:** Blender `audit_haircards_aaa_gate.py` for `.blend`-authored grooms and UE 5.9 C++ `AuditLiveGroomFit3D` (`Pipeline/scripts/ue5/run_groom_fit_audit.py`) across Base + Morph Stress poses (`Base`, `SubId_Mix`, `Heavy_Wide`, `Gaunt_Narrow`).
+  2. **Visual Verification Gate:** NEVER delete, prune, or edit a groom from raw 3D metrics alone — always inspect the flagged candidates on Neutral Studio Contact Sheets / angled 3D debug-marker shots first to separate true floating/scalp defects from benign ear-pinna or nose-wing contact.
+  3. **Non-Destructive Haircard Seating:** Fix floating haircards in Blender with `Pipeline/scripts/blender/seat_haircards_to_head.py` (per-island rigid root seating preserving curl shape & all MorphTargets), re-import to UE5, recompile CO, and confirm live in PIE.
 - Pipeline details: [Pipeline/AGENTS.md](Pipeline/AGENTS.md)
 - C++ details: [Source/MutableSample/AGENTS.md](Source/MutableSample/AGENTS.md)
 - Run automated standard & API gates after edits:

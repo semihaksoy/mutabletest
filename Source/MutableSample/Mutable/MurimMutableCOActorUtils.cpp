@@ -152,18 +152,22 @@ int32 UMurimMutableTestLibrary::CountReadyMutableActorsInWorld(UObject* WorldCon
 bool UMurimMutableTestLibrary::CaptureActiveViewportToPng(const FString& OutputFilePath)
 {
 	if (!GEditor) { return false; }
-	FLevelEditorViewportClient* ViewportClient = nullptr;
-	for (FLevelEditorViewportClient* VC : GEditor->GetLevelViewportClients())
+	FViewport* VP = GEditor->GetPIEViewport();
+	if (!VP || VP->GetSizeXY().X <= 0 || VP->GetSizeXY().Y <= 0)
 	{
-		if (VC && VC->IsPerspective() && VC->Viewport) { ViewportClient = VC; break; }
+		FLevelEditorViewportClient* ViewportClient = nullptr;
+		for (FLevelEditorViewportClient* VC : GEditor->GetLevelViewportClients())
+		{
+			if (VC && VC->IsPerspective() && VC->Viewport) { ViewportClient = VC; break; }
+		}
+		VP = ViewportClient ? ViewportClient->Viewport : nullptr;
 	}
-	if (!ViewportClient || !ViewportClient->Viewport)
+	if (!VP)
 	{
-		UE_LOG(LogMurimMutableTest, Error, TEXT("CaptureActiveViewportToPng: no perspective viewport found."));
+		UE_LOG(LogMurimMutableTest, Error, TEXT("CaptureActiveViewportToPng: no active PIE or perspective viewport found."));
 		return false;
 	}
 
-	FViewport* VP = ViewportClient->Viewport;
 	VP->Draw(true);
 	FlushRenderingCommands();
 

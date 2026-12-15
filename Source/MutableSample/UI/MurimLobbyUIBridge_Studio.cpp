@@ -1,7 +1,5 @@
 #include "UI/MurimLobbyWebUI_Internal.h"
 
-DEFINE_LOG_CATEGORY_STATIC(LogMurimWebUI, Log, All);
-
 FString UMurimLobbyUIBridge::SelectAnimation(int32 AnimIndex, bool bAutoPlay)
 {
 	if (!OwnerSubsystem)
@@ -338,6 +336,16 @@ FString UMurimLobbyUIBridge::ResetCameraPan()
 		return TEXT("{\"ok\":false}");
 	}
 	OwnerSubsystem->ResetCameraPanTarget();
+	return GetStudioStatusJson();
+}
+
+FString UMurimLobbyUIBridge::SetLightingPreset(const FString& PresetName)
+{
+	if (!OwnerSubsystem)
+	{
+		return TEXT("{\"ok\":false}");
+	}
+	OwnerSubsystem->ApplyLightingPreset(PresetName);
 	return GetStudioStatusJson();
 }
 

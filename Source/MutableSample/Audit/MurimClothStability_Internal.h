@@ -28,6 +28,8 @@
 #include "MuCO/CustomizableObjectInstance.h"
 #include "MuCO/CustomizableSkeletalComponent.h"
 #include "PhysicsEngine/PhysicsAsset.h"
+
+DECLARE_LOG_CATEGORY_EXTERN(LogMurimClothStability, Log, All);
 #include "PhysicsEngine/SkeletalBodySetup.h"
 #include "Rendering/SkeletalMeshRenderData.h"
 #include "UObject/UObjectIterator.h"

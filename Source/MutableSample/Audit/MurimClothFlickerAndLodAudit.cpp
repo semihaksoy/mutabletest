@@ -1,6 +1,6 @@
 #include "Audit/MurimClothStability_Internal.h"
 
-DEFINE_LOG_CATEGORY_STATIC(LogMurimClothStability, Log, All);
+DEFINE_LOG_CATEGORY(LogMurimClothStability);
 
 namespace MurimClothStabilityInternal
 {

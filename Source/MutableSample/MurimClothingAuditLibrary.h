@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "MurimClothingAuditTypes.h"
+#include "MurimGroomAuditTypes.h"
 #include "MurimClothingAuditLibrary.generated.h"
 
 class UAnimSequenceBase;
@@ -161,4 +162,18 @@ public:
 	/** P2.3 QA Helper: Stops frame hitch profiler and returns JSON (frames, mean_ms, p95_ms, max_frame_ms, hitch_gt33ms, hitch_gt50ms). */
 	UFUNCTION(BlueprintCallable, Category = "MurimQA")
 	static FString StopFrameHitchProfilerJson();
+
+	/**
+	 * Native 3D Groom Fit Auditor (Hair, Beard, Mustache, Eyebrows vs live morphed HeadSkin).
+	 * Dual-ray surface-normal piercing detects exposed scalp/face poke-through with zero false positives on
+	 * naturally bald regions, ears, or normal root embed, plus root distance percentiles for floating grooms.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "MurimQA")
+	static FMurimGroomFitAuditReport AuditLiveGroomFit3D(
+		USkeletalMeshComponent* SkelComp,
+		float PokeFailDepthMm = 3.0f,
+		int32 PokeFailVertCount = 12,
+		float FloatFailP10Mm = 5.5f,
+		bool bDrawDebugMarkers = false,
+		float DebugDurationSec = 6.0f);
 };

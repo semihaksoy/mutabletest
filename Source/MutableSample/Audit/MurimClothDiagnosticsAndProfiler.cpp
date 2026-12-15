@@ -1,7 +1,5 @@
 #include "Audit/MurimClothStability_Internal.h"
 
-DEFINE_LOG_CATEGORY_STATIC(LogMurimClothStability, Log, All);
-
 namespace MurimClothStabilityInternal
 {
 	static TWeakObjectPtr<AWindDirectionalSource> GTempWindActor;
