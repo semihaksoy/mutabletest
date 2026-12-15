@@ -1,0 +1,173 @@
+/* ============================================================================
+   MurimSim — Right Studio Panel Styles (Animation, ViewCube & 3D Audit)
+   ============================================================================ */
+
+.studio-seal {
+  background: linear-gradient(135deg, #344054, #191e29);
+}
+
+.right-dock {
+  margin-left: auto;
+}
+
+/* Playback Timeline */
+.timeline-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 11px;
+  border-radius: var(--radius-md);
+  background: var(--bg-input);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.timeline-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+}
+
+.speed-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.speed-btns {
+  display: flex;
+  gap: 5px;
+}
+
+/* Animation Dropdown Category Tag */
+.cat-tag {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(201, 166, 107, 0.14);
+  border: 1px solid rgba(201, 166, 107, 0.28);
+  color: var(--gold);
+  font-size: 9.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* 3D Audit Telemetry */
+.audit-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.audit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.audit-item {
+  padding: 6px 9px;
+  border-radius: 4px;
+  background: var(--bg-input);
+  border-left: 2px solid var(--danger);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.audit-item.ok {
+  border-left-color: var(--jade);
+  color: #9ae8ca;
+}
+
+/* Interactive 3D Human-in-ViewCube Gizmo */
+.viewcube-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 8px 6px;
+  border-radius: var(--radius-md);
+  background: radial-gradient(circle at 50% 42%, rgba(201, 166, 107, 0.09) 0%, rgba(14, 16, 22, 0.85) 75%);
+  border: 1px solid rgba(201, 166, 107, 0.22);
+  user-select: none;
+  overflow: hidden;
+}
+
+.viewcube-canvas {
+  width: 196px;
+  height: 184px;
+  display: block;
+  cursor: grab;
+}
+
+.viewcube-canvas.is-dragging { cursor: grabbing; }
+.viewcube-canvas.is-hover-face { cursor: pointer; }
+
+.viewcube-meta-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 2px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.viewcube-angle-badge {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: #e5c88e;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.viewcube-pan-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(201, 166, 107, 0.16);
+  border: 1px solid rgba(229, 200, 142, 0.42);
+  color: #f0d7a3;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.viewcube-pan-pill:hover { background: rgba(201, 166, 107, 0.28); }
+
+.viewcube-hints {
+  width: 100%;
+  text-align: center;
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-top: 4px;
+  letter-spacing: 0.01em;
+}
+
+.viewcube-hints b {
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.viewcube-quick-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 3px;
+  margin-top: 6px;
+}
+
+.viewcube-quick-btn {
+  padding: 3px 0;
+  font-size: 10px;
+  text-align: center;
+}

@@ -150,6 +150,30 @@ struct FMurimCapsuleCoverageRegionReport
 };
 
 USTRUCT(BlueprintType)
+struct FMurimExposedMaskRegionReport
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "MurimQA")
+	FString RegionName;
+
+	UPROPERTY(BlueprintReadOnly, Category = "MurimQA")
+	int32 TestedBoundaryVerts = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "MurimQA")
+	int32 ExposedBoundaryVerts = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "MurimQA")
+	FString WorstBoneName;
+
+	UPROPERTY(BlueprintReadOnly, Category = "MurimQA")
+	FVector WorstWorldPos = FVector::ZeroVector;
+
+	UPROPERTY(BlueprintReadOnly, Category = "MurimQA")
+	bool bPassed = true;
+};
+
+USTRUCT(BlueprintType)
 struct FMurimClothing3DAuditReport
 {
 	GENERATED_BODY()
@@ -178,6 +202,28 @@ struct FMurimClothing3DAuditReport
 	/** Hard gate: in A-Pose, capsules must stay strictly inside rest skirt (CYAN) with ZERO outward hip/thigh bulge! */
 	UPROPERTY(BlueprintReadOnly, Category = "MurimQA")
 	bool bAPoseInflationPassed = true;
+
+	/** Hard gate: RemoveMesh body-hiding boundary loops must remain occluded by active garments across all poses & animations. */
+	UPROPERTY(BlueprintReadOnly, Category = "MurimQA")
+	bool bMaskBoundaryPassed = true;
+
+	UPROPERTY(BlueprintReadOnly, Category = "MurimQA")
+	int32 TotalMaskBoundaryVerts = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "MurimQA")
+	int32 ExposedMaskBoundaryVerts = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "MurimQA")
+	int32 ExposedMaskLoopCount = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "MurimQA")
+	FString WorstExposedMaskRegion;
+
+	UPROPERTY(BlueprintReadOnly, Category = "MurimQA")
+	FString WorstExposedMaskBone;
+
+	UPROPERTY(BlueprintReadOnly, Category = "MurimQA")
+	FVector WorstExposedMaskWorldPos = FVector::ZeroVector;
 
 	UPROPERTY(BlueprintReadOnly, Category = "MurimQA")
 	bool bIsAPoseDetected = false;
@@ -240,6 +286,9 @@ struct FMurimClothing3DAuditReport
 
 	UPROPERTY(BlueprintReadOnly, Category = "MurimQA")
 	TArray<FMurimCapsuleCoverageRegionReport> CapsuleRegions;
+
+	UPROPERTY(BlueprintReadOnly, Category = "MurimQA")
+	TArray<FMurimExposedMaskRegionReport> ExposedMaskRegions;
 
 	UPROPERTY(BlueprintReadOnly, Category = "MurimQA")
 	FString SummaryText;

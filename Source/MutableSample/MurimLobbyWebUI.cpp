@@ -2,11 +2,25 @@
 
 #include "MurimLobbyWebUI.h"
 
+#include "MurimCharacterRandomizer.h"
 #include "MurimClothSyncComponent.h"
 #include "MurimClothingAuditLibrary.h"
 #include "MurimMutableTestLibrary.h"
 
+#if WITH_EDITOR
+#include "Engine/TextureRenderTarget2D.h"
+#include "HAL/FileManager.h"
+#include "IImageWrapper.h"
+#include "IImageWrapperModule.h"
+#include "Misc/FileHelper.h"
+#include "Modules/ModuleManager.h"
+#include "RenderingThread.h"
+#include "Slate/WidgetRenderer.h"
+#include "TextureResource.h"
+#endif
+
 #include "Animation/AnimSequence.h"
+#include "Animation/AnimSingleNodeInstance.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Camera/CameraComponent.h"
@@ -15,6 +29,7 @@
 #include "Dom/JsonValue.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -240,7 +255,7 @@ FString UMurimLobbyUIBridge::GetFullStateJson()
 
 	UCustomizableObjectInstance* COI = OwnerSubsystem->ResolveCOInstance();
 	const UCustomizableObject* CO = COI ? COI->GetCustomizableObject() : nullptr;
-	if (!COI || !CO)
+	if (!COI || !CO || CO->GetParameterCount() == 0)
 	{
 		Root->SetBoolField(TEXT("ready"), false);
 		return MurimWebUIInternal::SerializeJsonObject(Root);
@@ -381,6 +396,17 @@ FString UMurimLobbyUIBridge::GetFullStateJson()
 		Root->SetObjectField(TEXT("studio"), StudioObj.ToSharedRef());
 	}
 
+	// 5. Last Paket 3 Generated DNA Summary (if any)
+	if (!OwnerSubsystem->GetLastDnaJson().IsEmpty())
+	{
+		TSharedPtr<FJsonObject> DnaObj;
+		TSharedRef<TJsonReader<>> DnaReader = TJsonReaderFactory<>::Create(OwnerSubsystem->GetLastDnaJson());
+		if (FJsonSerializer::Deserialize(DnaReader, DnaObj) && DnaObj.IsValid())
+		{
+			Root->SetObjectField(TEXT("lastDna"), DnaObj.ToSharedRef());
+		}
+	}
+
 	return MurimWebUIInternal::SerializeJsonObject(Root);
 }
 
@@ -412,20 +438,24 @@ FString UMurimLobbyUIBridge::GetStudioStatusJson()
 	Studio->SetBoolField(TEXT("animPaused"), OwnerSubsystem->IsAnimPaused());
 	Studio->SetNumberField(TEXT("animSpeed"), OwnerSubsystem->GetAnimSpeed());
 
-	float AnimTime = 0.0f;
+	float AnimTime = OwnerSubsystem->GetSavedAnimPosition();
 	float AnimDuration = 0.0f;
 	if (USkeletalMeshComponent* Body = OwnerSubsystem->ResolveBodyMeshComponent())
 	{
-		if (CurIdx > 0 && Body->GetAnimationMode() == EAnimationMode::AnimationSingleNode)
+		if (CurIdx > 0 && Anims.IsValidIndex(CurIdx))
 		{
-			AnimTime = Body->GetPosition();
-			if (Anims.IsValidIndex(CurIdx))
+			if (UAnimSequence* Seq = LoadObject<UAnimSequence>(nullptr, *Anims[CurIdx].AssetPath))
 			{
-				if (UAnimSequence* Seq = LoadObject<UAnimSequence>(nullptr, *Anims[CurIdx].AssetPath))
-				{
-					AnimDuration = Seq->GetPlayLength();
-				}
+				AnimDuration = Seq->GetPlayLength();
 			}
+			if (Body->GetAnimationMode() == EAnimationMode::AnimationSingleNode && Body->GetSingleNodeInstance())
+			{
+				AnimTime = Body->GetPosition();
+			}
+		}
+		else
+		{
+			AnimTime = 0.0f;
 		}
 	}
 	Studio->SetNumberField(TEXT("animTime"), AnimTime);
@@ -1291,6 +1321,68 @@ FString UMurimLobbyUIBridge::RandomizeState(const FString& StateName)
 	return GetFullStateJson();
 }
 
+FString UMurimLobbyUIBridge::GenerateRandomNpc(
+	const FString& Region,
+	const FString& Archetype,
+	const FString& GenderChoice,
+	int32 Seed,
+	float Chaos,
+	bool bIncludeOutfit)
+{
+	if (!OwnerSubsystem)
+	{
+		return TEXT("{\"ok\":false}");
+	}
+
+	UCustomizableObjectInstance* COI = OwnerSubsystem->ResolveCOInstance();
+	const UCustomizableObject* CO = COI ? COI->GetCustomizableObject() : nullptr;
+	if (!COI || !CO)
+	{
+		return TEXT("{\"ok\":false}");
+	}
+
+	const bool bCurrentFemale = CO->GetName().Contains(TEXT("Female"), ESearchCase::IgnoreCase);
+	const EMurimGenderChoice ParsedGender = UMurimCharacterRandomizerLibrary::ParseGenderChoice(GenderChoice);
+	const bool bWantFemale = UMurimCharacterRandomizerLibrary::ResolveIsFemaleForRequest(ParsedGender, Seed, bCurrentFemale);
+
+	// Switch Male <-> Female CO seamlessly if requested gender differs from active CO
+	if (bWantFemale != bCurrentFemale)
+	{
+		SetGender(bWantFemale ? TEXT("Female") : TEXT("Male"));
+		COI = OwnerSubsystem->ResolveCOInstance();
+		CO = COI ? COI->GetCustomizableObject() : nullptr;
+		if (!COI || !CO)
+		{
+			return TEXT("{\"ok\":false}");
+		}
+	}
+
+	FMurimNpcGenRequest Req;
+	Req.Seed = Seed;
+	Req.Region = UMurimCharacterRandomizerLibrary::ParseRegion(Region);
+	Req.Archetype = UMurimCharacterRandomizerLibrary::ParseArchetype(Archetype);
+	Req.Gender = ParsedGender;
+	Req.Chaos = FMath::Clamp(Chaos, 0.25f, 1.50f);
+	Req.bIncludeOutfit = bIncludeOutfit;
+	Req.bIncludeGrooms = true;
+	Req.bIncludeDetails = true;
+
+	AActor* CharActor = OwnerSubsystem->ResolveCharacterActor();
+	const FMurimGeneratedDnaSummary Summary = UMurimCharacterRandomizerLibrary::ApplyRandomNpcToInstance(COI, CharActor, Req, true);
+	OwnerSubsystem->SetLastDnaJson(UMurimCharacterRandomizerLibrary::BuildDnaSummaryJson(Summary));
+	return GetFullStateJson();
+}
+
+FString UMurimLobbyUIBridge::QuickPlayerRandomize()
+{
+	const int32 Seed = FMath::RandRange(1000, 999999);
+	static const TCHAR* PlayerArchetypes[4] = {
+		TEXT("SectDisciple"), TEXT("SwiftAssassin"), TEXT("Scholar"), TEXT("IronBodyBrute")
+	};
+	const FString Arch = PlayerArchetypes[FMath::RandRange(0, 3)];
+	return GenerateRandomNpc(TEXT("Any"), Arch, TEXT("KeepCurrent"), Seed, 0.90f, false);
+}
+
 // --- Studio Panel (Animation, Cloth Physics, Camera, 3D Audit) ---
 
 FString UMurimLobbyUIBridge::SelectAnimation(int32 AnimIndex, bool bAutoPlay)
@@ -1320,6 +1412,7 @@ FString UMurimLobbyUIBridge::SelectAnimation(int32 AnimIndex, bool bAutoPlay)
 		Body->SetPosition(0.0f, false);
 		Body->RefreshBoneTransforms();
 		Body->ForceClothNextUpdateTeleportAndReset();
+		OwnerSubsystem->SetSavedAnimPosition(0.0f);
 		OwnerSubsystem->SetAnimState(0, false, false, Speed);
 		return GetStudioStatusJson();
 	}
@@ -1331,26 +1424,9 @@ FString UMurimLobbyUIBridge::SelectAnimation(int32 AnimIndex, bool bAutoPlay)
 		return GetStudioStatusJson();
 	}
 
-	Body->SetAnimationMode(EAnimationMode::AnimationSingleNode);
-	Body->SetAnimation(Seq);
-	Body->SetPlayRate(Speed);
-	Body->SetPosition(0.0f, false);
-	if (bAutoPlay)
-	{
-		Body->Play(true);
-		Body->TickAnimation(0.0f, false);
-		Body->RefreshBoneTransforms();
-		Body->ForceClothNextUpdateTeleportAndReset();
-		OwnerSubsystem->SetAnimState(AnimIndex, true, false, Speed);
-	}
-	else
-	{
-		Body->Stop();
-		Body->TickAnimation(0.0f, false);
-		Body->RefreshBoneTransforms();
-		Body->ForceClothNextUpdateTeleportAndReset();
-		OwnerSubsystem->SetAnimState(AnimIndex, false, false, Speed);
-	}
+	OwnerSubsystem->SetSavedAnimPosition(0.0f);
+	OwnerSubsystem->SetAnimState(AnimIndex, bAutoPlay, false, Speed);
+	OwnerSubsystem->EnsureStudioAnimationIntact(true);
 
 	return GetStudioStatusJson();
 }
@@ -1369,19 +1445,9 @@ FString UMurimLobbyUIBridge::PlayAnimation()
 		return SelectAnimation(Idx, true);
 	}
 
-	USkeletalMeshComponent* Body = OwnerSubsystem->ResolveBodyMeshComponent();
-	if (Body)
-	{
-		const bool bWasPausedMidClip = OwnerSubsystem->IsAnimPaused();
-		const float Speed = OwnerSubsystem->GetAnimSpeed();
-		Body->SetPlayRate(Speed);
-		Body->Play(true);
-		if (!bWasPausedMidClip)
-		{
-			Body->ForceClothNextUpdateTeleportAndReset();
-		}
-		OwnerSubsystem->SetAnimState(Idx, true, false, Speed);
-	}
+	const float Speed = OwnerSubsystem->GetAnimSpeed();
+	OwnerSubsystem->SetAnimState(Idx, true, false, Speed);
+	OwnerSubsystem->EnsureStudioAnimationIntact(true);
 	return GetStudioStatusJson();
 }
 
@@ -1396,16 +1462,19 @@ FString UMurimLobbyUIBridge::PauseAnimation()
 	const float Speed = OwnerSubsystem->GetAnimSpeed();
 	if (Body && Idx > 0)
 	{
+		if (Body->GetAnimationMode() == EAnimationMode::AnimationSingleNode && Body->GetSingleNodeInstance())
+		{
+			OwnerSubsystem->SetSavedAnimPosition(Body->GetPosition());
+		}
 		if (OwnerSubsystem->IsAnimPaused())
 		{
-			Body->SetPlayRate(Speed);
-			Body->Play(true);
 			OwnerSubsystem->SetAnimState(Idx, true, false, Speed);
+			OwnerSubsystem->EnsureStudioAnimationIntact(true);
 		}
 		else
 		{
-			Body->Stop();
 			OwnerSubsystem->SetAnimState(Idx, false, true, Speed);
+			OwnerSubsystem->EnsureStudioAnimationIntact(true);
 		}
 	}
 	return GetStudioStatusJson();
@@ -1417,17 +1486,13 @@ FString UMurimLobbyUIBridge::StopAnimation()
 	{
 		return TEXT("{}");
 	}
-	USkeletalMeshComponent* Body = OwnerSubsystem->ResolveBodyMeshComponent();
 	const int32 Idx = OwnerSubsystem->GetCurrentAnimIndex();
 	const float Speed = OwnerSubsystem->GetAnimSpeed();
-	if (Body && Idx > 0)
+	if (Idx > 0)
 	{
-		Body->Stop();
-		Body->SetPosition(0.0f, false);
-		Body->TickAnimation(0.0f, false);
-		Body->RefreshBoneTransforms();
-		Body->ForceClothNextUpdateTeleportAndReset();
+		OwnerSubsystem->SetSavedAnimPosition(0.0f);
 		OwnerSubsystem->SetAnimState(Idx, false, false, Speed);
+		OwnerSubsystem->EnsureStudioAnimationIntact(true);
 	}
 	return GetStudioStatusJson();
 }
@@ -1445,8 +1510,7 @@ FString UMurimLobbyUIBridge::ScrubAnimation(float NormalizedTime)
 	}
 	const int32 Idx = OwnerSubsystem->GetCurrentAnimIndex();
 	const TArray<FMurimStudioAnimEntry>& Anims = OwnerSubsystem->GetStudioAnimations();
-	USkeletalMeshComponent* Body = OwnerSubsystem->ResolveBodyMeshComponent();
-	if (!Body || Idx <= 0 || !Anims.IsValidIndex(Idx))
+	if (Idx <= 0 || !Anims.IsValidIndex(Idx))
 	{
 		return GetStudioStatusJson();
 	}
@@ -1455,14 +1519,9 @@ FString UMurimLobbyUIBridge::ScrubAnimation(float NormalizedTime)
 	{
 		const float Len = FMath::Max(Seq->GetPlayLength(), 0.001f);
 		const float TargetPos = FMath::Clamp(NormalizedTime, 0.0f, 1.0f) * Len;
-		Body->SetAnimationMode(EAnimationMode::AnimationSingleNode);
-		Body->SetAnimation(Seq);
-		Body->Stop();
-		Body->SetPosition(TargetPos, false);
-		Body->TickAnimation(0.0f, false);
-		Body->RefreshBoneTransforms();
-		Body->ForceClothNextUpdateTeleportAndReset();
+		OwnerSubsystem->SetSavedAnimPosition(TargetPos);
 		OwnerSubsystem->SetAnimState(Idx, false, true, OwnerSubsystem->GetAnimSpeed());
+		OwnerSubsystem->EnsureStudioAnimationIntact(true);
 	}
 	return GetStudioStatusJson();
 }
@@ -1474,15 +1533,25 @@ FString UMurimLobbyUIBridge::SetAnimSpeed(float Speed)
 		return TEXT("{}");
 	}
 	const float Clamped = FMath::Clamp(Speed, 0.1f, 2.0f);
-	if (USkeletalMeshComponent* Body = OwnerSubsystem->ResolveBodyMeshComponent())
-	{
-		Body->SetPlayRate(Clamped);
-	}
 	OwnerSubsystem->SetAnimState(
 		OwnerSubsystem->GetCurrentAnimIndex(),
 		OwnerSubsystem->IsAnimPlaying(),
 		OwnerSubsystem->IsAnimPaused(),
 		Clamped);
+	if (OwnerSubsystem->GetCurrentAnimIndex() > 0)
+	{
+		if (USkeletalMeshComponent* Body = OwnerSubsystem->ResolveBodyMeshComponent())
+		{
+			if (Body->GetAnimationMode() == EAnimationMode::AnimationSingleNode && Body->GetSingleNodeInstance())
+			{
+				Body->SetPlayRate(Clamped);
+			}
+			else
+			{
+				OwnerSubsystem->EnsureStudioAnimationIntact(true);
+			}
+		}
+	}
 	return GetStudioStatusJson();
 }
 
@@ -1879,6 +1948,9 @@ void UMurimLobbyWebUISubsystem::Tick(float DeltaTime)
 
 	// Update Middle-Click Viewport Pan, smooth 3D ViewCube orbit interpolation, and live camera telemetry push
 	UpdateViewportCameraControls(DeltaTime);
+
+	// Preserve active Studio animation & timestamp seamlessly across Mutable async mesh rebuilds / gender swaps
+	EnsureStudioAnimationIntact(false);
 
 	// Fallback proactive wrap guard ONLY when the character has no UMurimClothSyncComponent
 	// (UMurimClothSyncComponent performs automatic bone-seam detection for all animations and
@@ -2287,6 +2359,69 @@ void UMurimLobbyWebUISubsystem::BroadcastJsEvent(const FString& JsCode)
 	}
 }
 
+bool UMurimLobbyWebUISubsystem::CaptureWebPanelToPng(bool bRightPanel, const FString& OutputFilePath, int32 HeightPx)
+{
+#if WITH_EDITOR
+	TSharedPtr<SWidget> TargetWidget = bRightPanel
+		? StaticCastSharedPtr<SWidget>(RightPanelBox)
+		: StaticCastSharedPtr<SWidget>(LeftPanelBox);
+	if (!TargetWidget.IsValid())
+	{
+		return false;
+	}
+
+	const int32 WidthPx = bRightPanel
+		? (bRightCollapsed ? 58 : 332)
+		: (bLeftCollapsed ? 58 : 392);
+	const int32 SafeH = FMath::Clamp(HeightPx, 400, 1440);
+
+	UTextureRenderTarget2D* RT = NewObject<UTextureRenderTarget2D>();
+	if (!RT)
+	{
+		return false;
+	}
+	RT->RenderTargetFormat = RTF_RGBA8;
+	RT->ClearColor = FLinearColor(0.06f, 0.07f, 0.09f, 1.0f);
+	RT->bAutoGenerateMips = false;
+	RT->InitAutoFormat(WidthPx, SafeH);
+	RT->UpdateResourceImmediate(true);
+
+	FWidgetRenderer* Renderer = new FWidgetRenderer(true, false);
+	Renderer->DrawWidget(RT, TargetWidget.ToSharedRef(), FVector2D(WidthPx, SafeH), 0.0f, false);
+	FlushRenderingCommands();
+	delete Renderer;
+
+	FTextureRenderTargetResource* RTRes = RT->GameThread_GetRenderTargetResource();
+	if (!RTRes)
+	{
+		return false;
+	}
+
+	TArray<FColor> Pixels;
+	if (!RTRes->ReadPixels(Pixels) || Pixels.Num() != WidthPx * SafeH)
+	{
+		return false;
+	}
+	for (FColor& P : Pixels)
+	{
+		P.A = 255;
+	}
+
+	IImageWrapperModule& ImgMod = FModuleManager::LoadModuleChecked<IImageWrapperModule>(FName("ImageWrapper"));
+	TSharedPtr<IImageWrapper> Wrapper = ImgMod.CreateImageWrapper(EImageFormat::PNG);
+	if (!Wrapper.IsValid() || !Wrapper->SetRaw(Pixels.GetData(), Pixels.Num() * sizeof(FColor), WidthPx, SafeH, ERGBFormat::BGRA, 8))
+	{
+		return false;
+	}
+
+	const TArray64<uint8>& PngData = Wrapper->GetCompressed(0);
+	IFileManager::Get().MakeDirectory(*FPaths::GetPath(OutputFilePath), true);
+	return FFileHelper::SaveArrayToFile(PngData, *OutputFilePath);
+#else
+	return false;
+#endif
+}
+
 void UMurimLobbyWebUISubsystem::SyncLegacyStateCamera(const FString& StateName)
 {
 	UUserWidget* Dggui = FindLegacyWidgetByPrefix(TEXT("DynamicallyGeneratedGUI"));
@@ -2564,6 +2699,85 @@ void UMurimLobbyWebUISubsystem::SetAnimState(int32 InIndex, bool bInPlaying, boo
 	bAnimPlaying = bInPlaying;
 	bAnimPaused = bInPaused;
 	AnimSpeed = InSpeed;
+}
+
+void UMurimLobbyWebUISubsystem::EnsureStudioAnimationIntact(bool bForceRestore)
+{
+	USkeletalMeshComponent* Body = ResolveBodyMeshComponent();
+	if (!Body)
+	{
+		return;
+	}
+
+	USkeletalMesh* CurMesh = Body->GetSkeletalMeshAsset();
+	if (!CurMesh)
+	{
+		return;
+	}
+
+	if (CurrentAnimIndex <= 0 || !StudioAnims.IsValidIndex(CurrentAnimIndex) || StudioAnims[CurrentAnimIndex].AssetPath.IsEmpty())
+	{
+		LastObservedBodyMesh = CurMesh;
+		SavedAnimPosition = 0.0f;
+		return;
+	}
+
+	UAnimSequence* ExpectedSeq = LoadObject<UAnimSequence>(nullptr, *StudioAnims[CurrentAnimIndex].AssetPath);
+	if (!ExpectedSeq)
+	{
+		return;
+	}
+
+	const bool bMeshSwapped = (CurMesh != LastObservedBodyMesh.Get());
+	const bool bModeWrong = (Body->GetAnimationMode() != EAnimationMode::AnimationSingleNode);
+	UAnimSingleNodeInstance* SingleInst = Body->GetSingleNodeInstance();
+	const bool bAssetLost = (!SingleInst || SingleInst->GetCurrentAsset() != ExpectedSeq);
+	const bool bWantPlaying = (bAnimPlaying && !bAnimPaused);
+	const bool bPlayStateMismatch = (SingleInst != nullptr) && (SingleInst->IsPlaying() != bWantPlaying);
+
+	// When intact and not forced, continuously save current playback timestamp so any future Mutable mesh swap resumes seamlessly
+	if (!bForceRestore && !bMeshSwapped && !bModeWrong && !bAssetLost && !bPlayStateMismatch)
+	{
+		SavedAnimPosition = Body->GetPosition();
+		return;
+	}
+
+	const float PlayLen = FMath::Max(ExpectedSeq->GetPlayLength(), 0.001f);
+	const float RestorePos = FMath::Clamp(FMath::Fmod(FMath::Max(0.0f, SavedAnimPosition), PlayLen), 0.0f, PlayLen);
+
+	if (bForceRestore || bMeshSwapped || bModeWrong || bAssetLost)
+	{
+		Body->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+		Body->SetAnimation(ExpectedSeq);
+		Body->SetPlayRate(AnimSpeed);
+		Body->SetPosition(RestorePos, false);
+		if (bWantPlaying)
+		{
+			Body->Play(true);
+		}
+		else
+		{
+			Body->Stop();
+		}
+		Body->TickAnimation(0.0f, false);
+		Body->RefreshBoneTransforms();
+		Body->ForceClothNextUpdateTeleportAndReset();
+	}
+	else if (bPlayStateMismatch)
+	{
+		Body->SetPlayRate(AnimSpeed);
+		if (bWantPlaying)
+		{
+			Body->Play(true);
+		}
+		else
+		{
+			Body->Stop();
+		}
+	}
+
+	LastObservedBodyMesh = CurMesh;
+	SavedAnimPosition = RestorePos;
 }
 
 void UMurimLobbyWebUISubsystem::SetClothToggleState(bool bInCloth, bool bInCapPhys, bool bInDrawCaps, bool bInBackstop)

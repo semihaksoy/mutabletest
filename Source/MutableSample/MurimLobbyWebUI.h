@@ -113,6 +113,14 @@ public:
 	UFUNCTION()
 	FString RandomizeState(const FString& StateName);
 
+	/** Deterministic Paket 3 Regional x Archetype NPC Generator (switches gender if needed, applies atomically, returns full state + lastDna). */
+	UFUNCTION()
+	FString GenerateRandomNpc(const FString& Region, const FString& Archetype, const FString& GenderChoice, int32 Seed, float Chaos, bool bIncludeOutfit);
+
+	/** Player-Mode 1-click coherent hero randomizer (keeps current gender & attire, generates a fresh playable hero). */
+	UFUNCTION()
+	FString QuickPlayerRandomize();
+
 	// --- Right Panel: Refactored Animation, Cloth Physics, Camera & 3D Audit Studio ---
 
 	/** Selects animation by index (0 = A-Pose). Optionally starts playback immediately. */
@@ -242,6 +250,10 @@ public:
 	float GetCameraPanUpCm() const { return CurrentPanUpCm; }
 
 	void SetAnimState(int32 InIndex, bool bInPlaying, bool bInPaused, float InSpeed);
+	void SetSavedAnimPosition(float InPos) { SavedAnimPosition = FMath::Max(0.0f, InPos); }
+	float GetSavedAnimPosition() const { return SavedAnimPosition; }
+	/** Ensures Body SkeletalMeshComponent retains active SingleNode animation & timestamp across Mutable mesh rebuilds. */
+	void EnsureStudioAnimationIntact(bool bForceRestore = false);
 	void SetClothToggleState(bool bInCloth, bool bInCapPhys, bool bInDrawCaps, bool bInBackstop);
 	void SetCurrentCameraPreset(const FString& InPreset) { CurrentCamPreset = InPreset; }
 	void SetTargetCameraOrbit(float RelYawDeg, float PitchDeg, bool bResetPan = false);
@@ -258,6 +270,14 @@ public:
 	/** Exposes the live UI bridge object for Blueprint/Python QA automation. */
 	UFUNCTION(BlueprintCallable, Category = "Murim|LobbyUI")
 	UMurimLobbyUIBridge* GetBridge() const { return BridgeObject; }
+
+	/** Captures the live Left or Right SWebBrowser panel offscreen via FWidgetRenderer (focus-independent) to a PNG. */
+	UFUNCTION(BlueprintCallable, Category = "Murim|LobbyUI")
+	bool CaptureWebPanelToPng(bool bRightPanel, const FString& OutputFilePath, int32 HeightPx = 860);
+
+	/** Stores/reads the last Paket 3 generated DNA JSON summary for WebUI sync. */
+	void SetLastDnaJson(const FString& InJson) { LastDnaJson = InJson; }
+	const FString& GetLastDnaJson() const { return LastDnaJson; }
 
 private:
 	void TryActivateOnLobbyWorld();
@@ -299,6 +319,7 @@ private:
 
 	bool bLeftCollapsed = false;
 	bool bRightCollapsed = false;
+	FString LastDnaJson;
 
 	// Studio state
 	TArray<FMurimStudioAnimEntry> StudioAnims;
@@ -306,7 +327,9 @@ private:
 	bool bAnimPlaying = false;
 	bool bAnimPaused = false;
 	float AnimSpeed = 1.0f;
+	float SavedAnimPosition = 0.0f;
 	float LastPolledAnimPos = -1.0f;
+	TWeakObjectPtr<class USkeletalMesh> LastObservedBodyMesh;
 
 	bool bClothEnabled = true;
 	bool bCapPhysicsEnabled = true;

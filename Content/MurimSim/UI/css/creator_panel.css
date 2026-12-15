@@ -1,0 +1,318 @@
+/* ============================================================================
+   MurimSim — Left Panel Styles (Character Creator & NPC Forge Studio)
+   ============================================================================ */
+
+/* Dual-Mode Switcher */
+.mode-switch-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 6px 12px 7px;
+  background: rgba(7, 8, 12, 0.72);
+  border-bottom: 1px solid var(--gold-line);
+  flex-shrink: 0;
+}
+
+.mode-btn {
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: all 0.14s ease;
+}
+
+.mode-btn:hover {
+  color: var(--text-primary);
+  border-color: rgba(201, 166, 107, 0.35);
+}
+
+.mode-btn.active {
+  border-color: var(--gold-bright);
+  background: linear-gradient(180deg, rgba(164, 44, 46, 0.65), rgba(112, 24, 26, 0.78));
+  color: #fff6e5;
+  box-shadow: inset 0 1px 0 rgba(229, 200, 142, 0.25);
+}
+
+.mode-btn.npc-mode.active {
+  border-color: rgba(102, 212, 173, 0.72);
+  background: linear-gradient(180deg, rgba(36, 114, 88, 0.62), rgba(22, 74, 58, 0.78));
+  color: #dcfdf0;
+  box-shadow: inset 0 1px 0 rgba(146, 242, 206, 0.28);
+}
+
+/* Slim Gender & Quick Roll Bar (Creator Mode) */
+.identity-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  background: rgba(14, 15, 22, 0.55);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  flex-shrink: 0;
+}
+
+.gender-seg {
+  display: inline-flex;
+  gap: 3px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  background: rgba(6, 7, 11, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.gender-pill {
+  padding: 4px 12px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.13s ease;
+}
+
+.gender-pill:hover { color: var(--text-primary); }
+
+.gender-pill.active {
+  background: linear-gradient(180deg, rgba(201, 166, 107, 0.28), rgba(201, 166, 107, 0.14));
+  color: var(--gold-bright);
+  box-shadow: inset 0 0 0 1px rgba(229, 200, 142, 0.45);
+}
+
+.quick-roll-btn {
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(201, 166, 107, 0.34);
+  background: rgba(201, 166, 107, 0.11);
+  color: var(--gold-bright);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.13s ease;
+}
+
+.quick-roll-btn:hover {
+  background: rgba(201, 166, 107, 0.22);
+  border-color: var(--gold-bright);
+}
+
+/* Subtle Grouped Card */
+.group-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.028);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+/* 2D Physique Matrix Pad */
+.physique-pad {
+  position: relative;
+  width: 100%;
+  height: 170px;
+  border-radius: var(--radius-md);
+  background:
+    radial-gradient(circle at 50% 50%, rgba(201, 166, 107, 0.09), transparent 72%),
+    linear-gradient(90deg, rgba(78, 126, 175, 0.12), rgba(18, 20, 27, 0.35) 50%, rgba(185, 82, 60, 0.15)),
+    linear-gradient(0deg, rgba(11, 12, 17, 0.85), rgba(201, 166, 107, 0.11));
+  border: 1px solid var(--gold-border);
+  cursor: crosshair;
+  overflow: hidden;
+}
+
+.physique-pad::before,
+.physique-pad::after {
+  content: "";
+  position: absolute;
+  background: rgba(201, 166, 107, 0.22);
+  pointer-events: none;
+}
+
+.physique-pad::before { left: 50%; top: 0; bottom: 0; width: 1px; }
+.physique-pad::after  { top: 50%; left: 0; right: 0; height: 1px; }
+
+.pad-corner {
+  position: absolute;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(239, 232, 218, 0.56);
+  pointer-events: none;
+}
+
+.pad-corner.tl { top: 6px; left: 8px; }
+.pad-corner.tr { top: 6px; right: 8px; }
+.pad-corner.bl { bottom: 6px; left: 8px; }
+.pad-corner.br { bottom: 6px; right: 8px; }
+
+.pad-reticle {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  margin-top: -8px;
+  border-radius: 50%;
+  border: 2px solid var(--gold-bright);
+  background: radial-gradient(circle, #fff3d4 0%, var(--crimson-bright) 70%);
+  box-shadow: 0 0 12px rgba(229, 200, 142, 0.80);
+  pointer-events: none;
+}
+
+/* Outfit Dye 3-Channel Swatch Picker Grid */
+.dye-pick-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.dye-pick-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.dye-pick-box input[type="color"].murim-color { width: 100%; }
+
+/* Compact Makeup Preset Buttons */
+.mk-preset-btn {
+  padding: 5px 2px;
+  font-size: 10.5px;
+}
+
+/* NPC Forge: Seed, DNA Telemetry & Dev Inspector */
+.seed-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.seed-input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(201, 166, 107, 0.28);
+  background: var(--bg-input);
+  color: var(--gold-bright);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.seed-input:focus { border-color: var(--gold-bright); }
+
+.dna-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 10px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, rgba(60, 163, 127, 0.09), rgba(10, 12, 18, 0.72));
+  border: 1px solid rgba(102, 212, 173, 0.28);
+}
+
+.dna-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.dna-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8eeecd;
+}
+
+.dna-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 8px;
+  font-size: 11px;
+}
+
+.dna-kv {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 2px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.dna-k { color: var(--text-muted); font-size: 10.5px; }
+
+.dna-v {
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.morph-bar-row {
+  display: grid;
+  grid-template-columns: 72px 1fr 34px;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+}
+
+.morph-bar-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+}
+
+.morph-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--gold), var(--gold-bright));
+}
+
+.code-box {
+  width: 100%;
+  max-height: 120px;
+  overflow: auto;
+  padding: 7px 8px;
+  border-radius: var(--radius-sm);
+  background: rgba(5, 6, 9, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #b7c2cc;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-all;
+  user-select: text;
+  -webkit-user-select: text;
+}
