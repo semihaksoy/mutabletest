@@ -49,6 +49,14 @@ struct FMurimPhysiqueMorphWeights
 
 	UPROPERTY(BlueprintReadOnly, Category = "MurimPhysique")
 	float BodyMuscleDef = 0.0f;
+
+	/** Proportionally derived facial fullness weight [-0.45 .. +0.82] (negative = inward slimming for Skinny, positive = fullness for Fat). */
+	UPROPERTY(BlueprintReadOnly, Category = "MurimPhysique")
+	float FaceFat = 0.0f;
+
+	/** Proportionally derived facial gauntness weight [0.0 .. 1.60] for PhysiqueFat < 0.5 (hybrid sync). */
+	UPROPERTY(BlueprintReadOnly, Category = "MurimPhysique")
+	float FaceGaunt = 0.0f;
 };
 
 USTRUCT(BlueprintType)
@@ -339,6 +347,54 @@ public:
 		float FullSwingZCm = 32.0f,
 		float MaxSwingCm = 15.0f,
 		float CollisionThicknessCm = 1.6f);
+
+	/**
+	 * Builds and saves an idempotent 6-chain KawaiiPhysics v1.22.1 PostProcess AnimBlueprint
+	 * (hair_tail_01, hair_back_l_01, hair_back_r_01, hair_bang_l_01, hair_bang_r_01, hair_beard_01)
+	 * with anatomical head/neck/chest/clavicle Sphere+Capsule collision limits (LODThreshold=0).
+	 */
+	UFUNCTION(BlueprintCallable, Category = "MurimMutable")
+	static class UAnimBlueprint* BuildMurimHairKawaiiPostProcessBP(
+		const FString& PackagePath,
+		const FString& AssetName,
+		class USkeleton* TargetSkeleton,
+		int32 LodThreshold = 0);
+
+	/**
+	 * In-place surgical upgrade of an existing CustomizableObject from legacy [-1..+1] PhysiqueFat
+	 * to standard UE 5.9 Mutable [0.0..1.0] (0.0 = Skinny, 0.5 = Normal Base, 1.0 = Fat):
+	 * updates Curve_MurimPhysiqueFat keys, PhysiqueFat/PhysiqueMuscle DefaultValue & ParamUIMetadata,
+	 * and States("Body").RuntimeParameters without disturbing any other nodes, grooms, cloth, or physics.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "MurimPhysique")
+	static bool UpgradePhysiqueFatRange01OnCO(
+		UCustomizableObject* CustomizableObject,
+		bool bRecompileAndSave = true);
+
+	/**
+	 * In-place surgical upgrade of an existing CustomizableObject to wire MetaHuman Face Identity Atlas
+	 * parameters (FaceSkinIndex [0..MaxFaceIndex], FaceSkinMix [0..1]) onto HeadSkin section(s),
+	 * optionally swapping the HeadSkin material instance (e.g. MI_MurimChar_HeadSkin_F for Female),
+	 * and exposing both parameters in States("Skin & Eyes").RuntimeParameters without disturbing
+	 * any existing grooms, outfits, morphs, or physics.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "MurimMutable")
+	static bool WireFaceSkinAtlasParamsOnCO(
+		UCustomizableObject* CustomizableObject,
+		float MaxFaceIndex = 70.0f,
+		UMaterialInterface* OptionalHeadSkinOverride = nullptr,
+		bool bRecompileAndSave = true);
+
+	/**
+	 * In-place surgical upgrade of an existing CustomizableObject to wire Paket 2 Detail Layers
+	 * & Iris9 Eye Suite (IrisStyle, ScleraVeins, BodyTattoos 1-8, FaceTattoos 1-4, TattooInkColor,
+	 * BodyHair, Freckles, Lipstick/Blush/Eyeshadow/Eyeliner) onto Eye/HeadSkin/BodySkin sections
+	 * and expose them in States("Skin & Eyes").RuntimeParameters without disturbing any other nodes.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "MurimMutable")
+	static bool WirePaket2DetailsOnCO(
+		UCustomizableObject* CustomizableObject,
+		bool bRecompileAndSave = true);
 #endif
 
 	/**
@@ -351,8 +407,8 @@ public:
 
 	/**
 	 * Single-source-of-truth 2-stat physique solver (guaranteed mutual-exclusion & strict caps):
-	 *   PhysiqueFat    in [-1.0 .. +1.0] (-1 = Starving/Skinny, 0 = Normal, +1 = Heavy/Fat)
-	 *   PhysiqueMuscle in [ 0.0 .. +1.0] ( 0 = Untrained, 1 = Peak Master)
+	 *   PhysiqueFat    in [0.0 .. 1.0] (0.0 = Starving/Skinny, 0.5 = Normal Base, 1.0 = Heavy/Fat)
+	 *   PhysiqueMuscle in [0.0 .. 1.0] (0.0 = Untrained, 1.0 = Peak Master)
 	 * Guarantees: BodySkinny <= 0.85, BodyHeroic <= 1.00, BodyFat <= 0.85, BodyBulky <= 0.70,
 	 * BodyMuscleDef <= 1.00, and total volume weight (Skinny+Heroic+Fat+Bulky) <= 1.00 always!
 	 */
@@ -362,11 +418,14 @@ public:
 	/**
 	 * Applies live gameplay physique stats (PhysiqueFat, PhysiqueMuscle) to a UCustomizableObjectInstance.
 	 * Works seamlessly whether the CO exposes the 2-stat controller (PhysiqueFat/PhysiqueMuscle) or raw morphs.
+	 * When bSyncFaceWeight is true (hybrid mode), also updates Face_Fat and Face_Gaunt proportionally to PhysiqueFat
+	 * while leaving both face sliders freely editable for manual overrides afterwards.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "MurimPhysique")
 	static bool SetMurimPhysiqueOnInstance(
 		UCustomizableObjectInstance* Instance,
 		float PhysiqueFat,
 		float PhysiqueMuscle,
-		bool bTriggerAsyncUpdate = true);
+		bool bTriggerAsyncUpdate = true,
+		bool bSyncFaceWeight = true);
 };

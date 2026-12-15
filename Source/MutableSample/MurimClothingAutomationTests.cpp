@@ -26,8 +26,8 @@ namespace MurimAutomationInternal
 		FString Id;
 		FString TorsoOpt;
 		FString LegsOpt;
-		float PhysiqueFat = 0.0f;    // [-1.0 .. +1.0]
-		float PhysiqueMuscle = 0.0f; // [ 0.0 .. +1.0]
+		float PhysiqueFat = 0.5f;    // [0.0 .. 1.0] (0.0=Skinny, 0.5=Normal Base, 1.0=Fat)
+		float PhysiqueMuscle = 0.0f; // [0.0 .. 1.0]
 		FString AnimAssetPath; // empty = A-Pose
 		float StartTimeSec = 0.0f;
 		float SimDurationSec = 0.65f;
@@ -134,30 +134,30 @@ namespace MurimAutomationInternal
 			constexpr EMurimAnimationTier T3 = EMurimAnimationTier::Tier3_Acrobatic;
 
 			Scenarios = {
-				// Tier 1: Core & 5 Locked 2-Stat Physique Corners
-				{ TEXT("01_APOSE_NEUTRAL"),     TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.0f, 0.0f, TEXT(""),  0.00f, 0.40f, T1 },
-				{ TEXT("02_IDLE_NEUTRAL"),      TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.0f, 0.0f, Idle,      0.20f, 0.50f, T1 },
-				{ TEXT("03_BARE_LEGS_WALK"),    TEXT("CrimsonAssassin"), TEXT("None"),             0.0f, 0.0f, Walk,      0.40f, 0.65f, T1 },
-				{ TEXT("04_FULL_NEUTRAL_WALK"), TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.0f, 0.0f, Walk,      0.40f, 0.65f, T1 },
-				{ TEXT("05_FULL_LEAN_WALK"),    TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"), -1.0f, 0.0f, Walk,      0.40f, 0.65f, T1 },
-				{ TEXT("06_FULL_HEROIC_WALK"),  TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.0f, 1.0f, Walk,      0.40f, 0.65f, T1 },
+				// Tier 1: Core & 5 Locked 2-Stat Physique Corners (PhysiqueFat in [0..1], 0.5 = Normal Base)
+				{ TEXT("01_APOSE_NEUTRAL"),     TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 0.0f, TEXT(""),  0.00f, 0.40f, T1 },
+				{ TEXT("02_IDLE_NEUTRAL"),      TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 0.0f, Idle,      0.20f, 0.50f, T1 },
+				{ TEXT("03_BARE_LEGS_WALK"),    TEXT("CrimsonAssassin"), TEXT("None"),             0.5f, 0.0f, Walk,      0.40f, 0.65f, T1 },
+				{ TEXT("04_FULL_NEUTRAL_WALK"), TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 0.0f, Walk,      0.40f, 0.65f, T1 },
+				{ TEXT("05_FULL_LEAN_WALK"),    TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.0f, 0.0f, Walk,      0.40f, 0.65f, T1 },
+				{ TEXT("06_FULL_HEROIC_WALK"),  TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 1.0f, Walk,      0.40f, 0.65f, T1 },
 				{ TEXT("07_FULL_FAT_WALK"),     TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  1.0f, 0.0f, Walk,      0.40f, 0.65f, T1 },
 				{ TEXT("08_FULL_BULKY_WALK"),   TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  1.0f, 1.0f, Walk,      0.40f, 0.65f, T1 },
-				{ TEXT("09_FULL_RUN"),          TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.0f, 0.0f, Run,       0.15f, 0.65f, T1 },
-				{ TEXT("10_FULL_TURN180"),      TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.0f, 0.0f, Turn180,   0.10f, 0.65f, T1 },
-				{ TEXT("11_FULL_SITBENCH"),     TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.0f, 0.0f, SitBench,  0.50f, 0.65f, T1 },
+				{ TEXT("09_FULL_RUN"),          TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 0.0f, Run,       0.15f, 0.65f, T1 },
+				{ TEXT("10_FULL_TURN180"),      TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 0.0f, Turn180,   0.10f, 0.65f, T1 },
+				{ TEXT("11_FULL_SITBENCH"),     TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 0.0f, SitBench,  0.50f, 0.65f, T1 },
 				// Tier 2: Dynamic Combat / Parkour / ROM
-				{ TEXT("12_BARE_LEGS_RUN"),     TEXT("CrimsonAssassin"), TEXT("None"),             0.0f, 0.0f, Run,       0.15f, 0.65f, T2 },
-				{ TEXT("13_FULL_SPRINT"),       TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.0f, 1.0f, Sprint,    0.10f, 0.65f, T2 },
-				{ TEXT("14_FULL_CROUCHWALK"),   TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.0f, 0.0f, Crouch,    0.20f, 0.65f, T2 },
-				{ TEXT("15_FULL_KATANA_COMBO"), TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.0f, 1.0f, Katana,    0.35f, 0.70f, T2 },
-				{ TEXT("16_FULL_SLIDE_SPLIT"),  TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.0f, 0.0f, Slide,     0.30f, 0.65f, T2 },
-				{ TEXT("17_FULL_CLIMB_HIGH"),   TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.0f, 1.0f, ClimbHigh, 0.40f, 0.70f, T2 },
-				{ TEXT("18_SHIRTLESS_RUN"),     TEXT("None"),            TEXT("CrimsonAssassin"),  0.0f, 1.0f, Run,       0.15f, 0.65f, T2 },
+				{ TEXT("12_BARE_LEGS_RUN"),     TEXT("CrimsonAssassin"), TEXT("None"),             0.5f, 0.0f, Run,       0.15f, 0.65f, T2 },
+				{ TEXT("13_FULL_SPRINT"),       TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 1.0f, Sprint,    0.10f, 0.65f, T2 },
+				{ TEXT("14_FULL_CROUCHWALK"),   TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 0.0f, Crouch,    0.20f, 0.65f, T2 },
+				{ TEXT("15_FULL_KATANA_COMBO"), TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 1.0f, Katana,    0.35f, 0.70f, T2 },
+				{ TEXT("16_FULL_SLIDE_SPLIT"),  TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 0.0f, Slide,     0.30f, 0.65f, T2 },
+				{ TEXT("17_FULL_CLIMB_HIGH"),   TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 1.0f, ClimbHigh, 0.40f, 0.70f, T2 },
+				{ TEXT("18_SHIRTLESS_RUN"),     TEXT("None"),            TEXT("CrimsonAssassin"),  0.5f, 1.0f, Run,       0.15f, 0.65f, T2 },
 				// Tier 3: Extreme Acrobatics
-				{ TEXT("19_FULL_HURDLE"),       TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.0f, 0.0f, Hurdle,    0.30f, 0.70f, T3 },
-				{ TEXT("20_FULL_JUMPROLL"),     TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.0f, 0.0f, JumpRoll,  0.40f, 0.70f, T3 },
-				{ TEXT("21_FULL_GROUND_GETUP"), TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.0f, 0.0f, GetUp,     0.80f, 0.70f, T3 }
+				{ TEXT("19_FULL_HURDLE"),       TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 0.0f, Hurdle,    0.30f, 0.70f, T3 },
+				{ TEXT("20_FULL_JUMPROLL"),     TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 0.0f, JumpRoll,  0.40f, 0.70f, T3 },
+				{ TEXT("21_FULL_GROUND_GETUP"), TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 0.0f, GetUp,     0.80f, 0.70f, T3 }
 			};
 		}
 

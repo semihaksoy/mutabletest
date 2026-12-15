@@ -2,7 +2,11 @@
 
 #include "MurimClothSyncComponent.h"
 #include "MurimMutableTestLibrary.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/AnimSequenceBase.h"
 #include "Animation/AnimSingleNodeInstance.h"
+#include "Animation/Skeleton.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "GameFramework/PlayerController.h"
@@ -11,6 +15,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "MuCO/CustomizableObjectInstance.h"
 #include "MuCO/CustomizableSkeletalComponent.h"
+#include "UObject/ObjectKey.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogMurimClothSync, Log, All);
 
@@ -26,6 +31,134 @@ namespace
 
 	static uint64 GLastClothSyncFrameNumber = MAX_uint64;
 	static int32 GClothSyncsThisFrame = 0;
+
+	static UClass* ResolveHairKawaiiPostProcessClass()
+	{
+		static TWeakObjectPtr<UClass> CachedClass;
+		if (CachedClass.IsValid())
+		{
+			return CachedClass.Get();
+		}
+		UClass* Loaded = StaticLoadClass(
+			UAnimInstance::StaticClass(),
+			nullptr,
+			TEXT("/Game/MurimSim/Characters/Base/ABP_MurimHair_KawaiiPostProcess.ABP_MurimHair_KawaiiPostProcess_C"));
+		if (Loaded)
+		{
+			CachedClass = Loaded;
+		}
+		return Loaded;
+	}
+
+	static void EnsureHairKawaiiPostProcess(USkeletalMeshComponent* BodyComp, USkeletalMesh* CurMesh)
+	{
+		if (!BodyComp || !CurMesh)
+		{
+			return;
+		}
+		const FReferenceSkeleton& RefSkel = CurMesh->GetRefSkeleton();
+		const bool bHasHairPhysicsBones =
+			RefSkel.FindBoneIndex(FName(TEXT("hair_tail_01")))   != INDEX_NONE ||
+			RefSkel.FindBoneIndex(FName(TEXT("hair_back_l_01"))) != INDEX_NONE ||
+			RefSkel.FindBoneIndex(FName(TEXT("hair_back_r_01"))) != INDEX_NONE ||
+			RefSkel.FindBoneIndex(FName(TEXT("hair_bang_l_01"))) != INDEX_NONE ||
+			RefSkel.FindBoneIndex(FName(TEXT("hair_bang_r_01"))) != INDEX_NONE ||
+			RefSkel.FindBoneIndex(FName(TEXT("hair_beard_01")))  != INDEX_NONE;
+
+		if (!bHasHairPhysicsBones)
+		{
+			return;
+		}
+
+		UClass* KawaiiClass = ResolveHairKawaiiPostProcessClass();
+		if (!KawaiiClass)
+		{
+			return;
+		}
+
+		if (CurMesh->GetPostProcessAnimBlueprint() != KawaiiClass)
+		{
+			CurMesh->SetPostProcessAnimBlueprint(KawaiiClass);
+		}
+
+		UAnimInstance* CurPP = BodyComp->GetPostProcessInstance();
+		if (!CurPP || CurPP->GetClass() != KawaiiClass)
+		{
+			BodyComp->SetDisablePostProcessBlueprint(false);
+			BodyComp->SetOverridePostProcessAnimBP(KawaiiClass);
+		}
+	}
+
+	static bool IsAnimLoopDiscontinuous(const UAnimSequenceBase* AnimAsset)
+	{
+		if (!AnimAsset)
+		{
+			return false;
+		}
+		static TMap<FObjectKey, bool> GLoopSeamCache;
+		const FObjectKey Key(AnimAsset);
+		if (const bool* Cached = GLoopSeamCache.Find(Key))
+		{
+			return *Cached;
+		}
+
+		bool bDiscontinuous = false;
+		if (const UAnimSequence* Seq = Cast<UAnimSequence>(AnimAsset))
+		{
+			const USkeleton* Skel = Seq->GetSkeleton();
+			const double PlayLen = static_cast<double>(Seq->GetPlayLength());
+			if (Skel && PlayLen > 0.25)
+			{
+				const FReferenceSkeleton& RefSkel = Skel->GetReferenceSkeleton();
+				const FAnimExtractContext CtxStart(0.0, false);
+				const FAnimExtractContext CtxEnd(PlayLen, false);
+
+				// In-place locomotion loops (Walk/Run/Sprint/CrouchWalk) often author root travel
+				// with bForceRootLock=true so root stays locked at origin during playback.
+				const bool bCheckRoot = (!Seq->bForceRootLock && !Seq->bEnableRootMotion);
+				static const FName ProbeBones[] = {
+					FName(TEXT("root")),
+					FName(TEXT("pelvis")),
+					FName(TEXT("thigh_l")),
+					FName(TEXT("thigh_r")),
+					FName(TEXT("calf_l")),
+					FName(TEXT("calf_r")),
+					FName(TEXT("spine_02")),
+				};
+
+				for (int32 i = 0; i < UE_ARRAY_COUNT(ProbeBones); ++i)
+				{
+					if (i == 0 && !bCheckRoot)
+					{
+						continue;
+					}
+					const int32 SkelBoneIdx = RefSkel.FindBoneIndex(ProbeBones[i]);
+					if (SkelBoneIdx == INDEX_NONE)
+					{
+						continue;
+					}
+					FTransform T0 = FTransform::Identity;
+					FTransform T1 = FTransform::Identity;
+					Seq->GetBoneTransform(T0, FSkeletonPoseBoneIndex(SkelBoneIdx), CtxStart, false);
+					Seq->GetBoneTransform(T1, FSkeletonPoseBoneIndex(SkelBoneIdx), CtxEnd, false);
+
+					const double PosDeltaCm = FVector::Dist(T0.GetLocation(), T1.GetLocation());
+					const double RotDeltaDeg = FMath::RadiansToDegrees(T0.GetRotation().AngularDistance(T1.GetRotation()));
+					if (PosDeltaCm > 5.0 || RotDeltaDeg > 15.0)
+					{
+						bDiscontinuous = true;
+						break;
+					}
+				}
+			}
+		}
+
+		GLoopSeamCache.Add(Key, bDiscontinuous);
+		UE_LOG(LogMurimClothSync, Display, TEXT("Anim loop seam check '%s': %s"),
+			*AnimAsset->GetName(),
+			bDiscontinuous ? TEXT("DISCONTINUOUS (reset on wrap)") : TEXT("SEAMLESS (continuous cloth, no wrap reset)"));
+		return bDiscontinuous;
+	}
 
 	static bool TryConsumeFrameSyncSlot(bool bForce)
 	{
@@ -155,7 +288,16 @@ bool UMurimClothSyncComponent::SyncIfNeeded(bool bForce)
 		return false;
 	}
 	USkeletalMesh* CurMesh = BodyComp->GetSkeletalMeshAsset();
-	if (!CurMesh || CurMesh->GetMeshClothingAssets().IsEmpty())
+	if (!CurMesh)
+	{
+		return false;
+	}
+
+	// Mutable creates transient SkeletalMeshes that do not inherit ReferenceSkeletalMesh->PostProcessAnimBlueprint.
+	// Re-bind KawaiiPhysics hair/beard PostProcessAnimBP automatically on every Mutable update (even when shirtless!).
+	EnsureHairKawaiiPostProcess(BodyComp, CurMesh);
+
+	if (CurMesh->GetMeshClothingAssets().IsEmpty())
 	{
 		return false;
 	}
@@ -261,6 +403,10 @@ void UMurimClothSyncComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 
 	// Ensure newly generated transient mesh (or deferred staggered frame slot) gets synced cleanly
 	USkeletalMesh* CurMesh = BodyComp->GetSkeletalMeshAsset();
+	if (CurMesh && !BodyComp->GetPostProcessInstance())
+	{
+		EnsureHairKawaiiPostProcess(BodyComp, CurMesh);
+	}
 	if (CurMesh && (bPendingDeferredSync || LastSyncedMesh.Get() != CurMesh) && !CurMesh->GetMeshClothingAssets().IsEmpty())
 	{
 		SyncIfNeeded(false);
@@ -294,36 +440,60 @@ void UMurimClothSyncComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 		bHasPrevActorLocation = true;
 	}
 
-	// 1. Proactive Pre-Wrap Cloth Reset for looping single-node animations (zero Lobby UI dependency!)
+	// 1. Proactive Pre-Wrap Cloth Reset ONLY for genuinely discontinuous looping single-node animations.
+	// Seamless loops (StandIdle, Walk, Run, Sprint, CrouchWalk, SitBench, etc.) have ~0 cm / ~0 deg
+	// start-to-end pose delta and MUST NOT call ForceClothNextUpdateTeleportAndReset() on loop wrap
+	// (resetting mid-stride snaps the skirt into the leg capsules and launches it upward!).
 	if (bEnableProactiveLoopReset && BodyComp->GetAnimationMode() == EAnimationMode::AnimationSingleNode)
 	{
 		if (UAnimSingleNodeInstance* SingleNode = BodyComp->GetSingleNodeInstance())
 		{
-			if (SingleNode->IsPlaying() && SingleNode->IsLooping())
+			const UAnimSequenceBase* CurAnim = Cast<UAnimSequenceBase>(SingleNode->GetCurrentAsset());
+			if (SingleNode->IsPlaying() && SingleNode->IsLooping() && IsAnimLoopDiscontinuous(CurAnim))
 			{
 				const float PlayLen = SingleNode->GetLength();
 				const float CurPos = SingleNode->GetCurrentTime();
+				const float PlayRate = FMath::Max(0.25f, FMath::Abs(SingleNode->GetPlayRate()));
+				const float PreWrapMargin = FMath::Max(LoopPreWrapMarginSec, DeltaTime * 2.0f * PlayRate);
 				if (PlayLen > 0.25f)
 				{
-					if (CurPos >= PlayLen - LoopPreWrapMarginSec)
+					if (CurPos >= PlayLen - PreWrapMargin)
 					{
 						if (!bPreWrapResetArmed)
 						{
+							// Wrap cleanly to t=0 right now, refresh bones, and perform ONE cloth reset
+							// so the cloth never experiences a 1-frame supersonic snap OR a double reset.
+							BodyComp->SetPosition(0.0f, false);
+							BodyComp->TickAnimation(0.0f, false);
+							BodyComp->RefreshBoneTransforms();
 							BodyComp->ForceClothNextUpdateTeleportAndReset();
 							bPreWrapResetArmed = true;
+							PrevAnimPosSec = 0.0f;
 						}
 					}
 					else if (PrevAnimPosSec > 0.0f && CurPos < PrevAnimPosSec - 0.15f)
 					{
-						BodyComp->ForceClothNextUpdateTeleportAndReset();
+						if (!bPreWrapResetArmed)
+						{
+							BodyComp->ForceClothNextUpdateTeleportAndReset();
+						}
 						bPreWrapResetArmed = false;
+						PrevAnimPosSec = CurPos;
 					}
-					else if (CurPos < PlayLen - LoopPreWrapMarginSec * 2.0f)
+					else
 					{
-						bPreWrapResetArmed = false;
+						if (CurPos < PlayLen - PreWrapMargin * 2.0f)
+						{
+							bPreWrapResetArmed = false;
+						}
+						PrevAnimPosSec = CurPos;
 					}
-					PrevAnimPosSec = CurPos;
 				}
+			}
+			else
+			{
+				PrevAnimPosSec = -1.0f;
+				bPreWrapResetArmed = false;
 			}
 		}
 	}

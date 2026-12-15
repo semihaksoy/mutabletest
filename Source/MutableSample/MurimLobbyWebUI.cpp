@@ -2,12 +2,14 @@
 
 #include "MurimLobbyWebUI.h"
 
+#include "MurimClothSyncComponent.h"
 #include "MurimClothingAuditLibrary.h"
 #include "MurimMutableTestLibrary.h"
 
 #include "Animation/AnimSequence.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
+#include "Camera/CameraComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
@@ -17,6 +19,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "InputCoreTypes.h"
 #include "Misc/DateTime.h"
 #include "Misc/Paths.h"
 #include "MuCO/CustomizableObject.h"
@@ -66,12 +69,31 @@ namespace MurimWebUIInternal
 		return Lin;
 	}
 
-	static TSharedRef<FJsonObject> BuildPhysiqueJson(float Fat, float Muscle)
+	static TSharedRef<FJsonObject> BuildPhysiqueJson(float Fat, float Muscle, const UCustomizableObjectInstance* COI = nullptr)
 	{
-		const FMurimPhysiqueMorphWeights W = UMurimMutableTestLibrary::ComputeMurimPhysiqueWeights(Fat, Muscle);
+		const float Fat01 = FMath::Clamp(Fat, 0.0f, 1.0f);
+		const float Mus01 = FMath::Clamp(Muscle, 0.0f, 1.0f);
+		const FMurimPhysiqueMorphWeights W = UMurimMutableTestLibrary::ComputeMurimPhysiqueWeights(Fat01, Mus01);
+		float ActiveFaceFat = W.FaceFat;
+		float ActiveFaceGaunt = W.FaceGaunt;
+		if (COI)
+		{
+			if (const UCustomizableObject* CO = COI->GetCustomizableObject())
+			{
+				if (CO->ContainsParameter(TEXT("Face_Fat")))
+				{
+					ActiveFaceFat = COI->GetFloatParameterSelectedOption(TEXT("Face_Fat"));
+				}
+				if (CO->ContainsParameter(TEXT("Face_Gaunt")))
+				{
+					ActiveFaceGaunt = COI->GetFloatParameterSelectedOption(TEXT("Face_Gaunt"));
+				}
+			}
+		}
+
 		TSharedRef<FJsonObject> Obj = MakeShared<FJsonObject>();
-		Obj->SetNumberField(TEXT("fat"), FMath::Clamp(Fat, -1.0f, 1.0f));
-		Obj->SetNumberField(TEXT("muscle"), FMath::Clamp(Muscle, 0.0f, 1.0f));
+		Obj->SetNumberField(TEXT("fat"), Fat01);
+		Obj->SetNumberField(TEXT("muscle"), Mus01);
 
 		TSharedRef<FJsonObject> WObj = MakeShared<FJsonObject>();
 		WObj->SetNumberField(TEXT("skinny"), W.BodySkinny);
@@ -79,8 +101,92 @@ namespace MurimWebUIInternal
 		WObj->SetNumberField(TEXT("fat"), W.BodyFat);
 		WObj->SetNumberField(TEXT("bulky"), W.BodyBulky);
 		WObj->SetNumberField(TEXT("muscleDef"), W.BodyMuscleDef);
+		WObj->SetNumberField(TEXT("faceFat"), ActiveFaceFat);
+		WObj->SetNumberField(TEXT("faceGaunt"), ActiveFaceGaunt);
 		Obj->SetObjectField(TEXT("weights"), WObj);
 		return Obj;
+	}
+
+	struct FMurimHybridAgeProfile
+	{
+		float SaltPepperMix = 0.0f;
+		float ScleraWear = 0.0f;
+		float ScleraVeins = 0.15f;
+		float LimbalRing = 0.68f;
+		float AgeFaceGauntAdd = 0.0f;
+		float LipFullness = 0.0f;
+		float EarSize = 0.0f;
+		float NoseLength = 0.0f;
+		float EyeSize = 0.0f;
+		float EyeBlink = 0.0f;
+	};
+
+	static FMurimHybridAgeProfile ComputeHybridAgeProfile(float AgeWeight, float PhysiqueFat = 0.5f)
+	{
+		const float A = FMath::Clamp(AgeWeight, 0.0f, 1.0f);
+		const float Smooth22 = FMath::SmoothStep(0.22f, 1.0f, A);
+		const float Smooth28 = FMath::SmoothStep(0.28f, 1.0f, A);
+		const float Smooth35 = FMath::SmoothStep(0.35f, 1.0f, A);
+		const float Smooth40 = FMath::SmoothStep(0.40f, 1.0f, A);
+		const float Smooth55 = FMath::SmoothStep(0.55f, 1.0f, A);
+		const float Fat01 = FMath::Clamp(PhysiqueFat, 0.0f, 1.0f);
+		// Slightly attenuate elder cheek gauntness on heavy/fat characters so Face_Fat & Face_Gaunt stay harmonious
+		const float FatGauntDamp = 1.0f - FMath::Clamp((Fat01 - 0.5f) * 2.0f, 0.0f, 1.0f) * 0.45f;
+
+		FMurimHybridAgeProfile P;
+		P.SaltPepperMix   = FMath::Clamp(Smooth28 * 0.92f, 0.0f, 1.0f);
+		P.ScleraWear      = FMath::Clamp(FMath::Pow(A, 1.15f) * 0.58f, 0.0f, 1.0f);
+		P.ScleraVeins     = FMath::Clamp(0.15f + Smooth28 * 0.30f, 0.0f, 1.0f);
+		P.LimbalRing      = FMath::Lerp(0.68f, 0.24f, Smooth22);
+		P.AgeFaceGauntAdd = Smooth22 * 0.52f * FatGauntDamp;
+		P.LipFullness     = -0.34f * Smooth28;
+		P.EarSize         = +0.22f * Smooth35;
+		P.NoseLength      = +0.16f * Smooth35;
+		P.EyeSize         = -0.14f * Smooth40;
+		P.EyeBlink        = +0.08f * Smooth55;
+		return P;
+	}
+
+	static TSharedRef<FJsonObject> ApplyHybridAgeToInstance(UCustomizableObjectInstance* COI, float AgeWeight)
+	{
+		TSharedRef<FJsonObject> Synced = MakeShared<FJsonObject>();
+		const UCustomizableObject* CO = COI ? COI->GetCustomizableObject() : nullptr;
+		if (!COI || !CO)
+		{
+			return Synced;
+		}
+		const float CurFat = CO->ContainsParameter(TEXT("PhysiqueFat"))
+			? COI->GetFloatParameterSelectedOption(TEXT("PhysiqueFat")) : 0.5f;
+		const float CurMus = CO->ContainsParameter(TEXT("PhysiqueMuscle"))
+			? COI->GetFloatParameterSelectedOption(TEXT("PhysiqueMuscle")) : 0.0f;
+		const FMurimPhysiqueMorphWeights PhysW = UMurimMutableTestLibrary::ComputeMurimPhysiqueWeights(CurFat, CurMus);
+		const FMurimHybridAgeProfile AP = ComputeHybridAgeProfile(AgeWeight, CurFat);
+
+		auto SetSyncedFloat = [&](const TCHAR* Name, float Val)
+		{
+			if (!CO->ContainsParameter(Name))
+			{
+				return;
+			}
+			const FMutableParamUIMetadata UI = CO->GetParameterUIMetadata(Name);
+			const float MinV = (UI.MaximumValue > UI.MinimumValue) ? UI.MinimumValue : 0.0f;
+			const float MaxV = (UI.MaximumValue > UI.MinimumValue) ? UI.MaximumValue : 1.0f;
+			const float C = FMath::Clamp(Val, MinV, MaxV);
+			COI->SetFloatParameterSelectedOption(Name, C);
+			Synced->SetNumberField(Name, C);
+		};
+
+		SetSyncedFloat(TEXT("SaltPepper_Mix"),     AP.SaltPepperMix);
+		SetSyncedFloat(TEXT("ScleraWear"),         AP.ScleraWear);
+		SetSyncedFloat(TEXT("ScleraVeins"),        AP.ScleraVeins);
+		SetSyncedFloat(TEXT("LimbalRing"),         AP.LimbalRing);
+		SetSyncedFloat(TEXT("Face_Gaunt"),         PhysW.FaceGaunt + AP.AgeFaceGauntAdd);
+		SetSyncedFloat(TEXT("Sculpt_LipFullness"), AP.LipFullness);
+		SetSyncedFloat(TEXT("Sculpt_EarSize"),     AP.EarSize);
+		SetSyncedFloat(TEXT("Sculpt_NoseLength"),  AP.NoseLength);
+		SetSyncedFloat(TEXT("Sculpt_EyeSize"),     AP.EyeSize);
+		SetSyncedFloat(TEXT("EyeBlink"),           AP.EyeBlink);
+		return Synced;
 	}
 
 	static void ExecuteConsoleCmd(UWorld* World, const FString& Cmd)
@@ -246,10 +352,10 @@ FString UMurimLobbyUIBridge::GetFullStateJson()
 
 	// 3. 2-Stat Physique Snapshot + Height Scale + Gender
 	const float CurFat = CO->ContainsParameter(TEXT("PhysiqueFat"))
-		? COI->GetFloatParameterSelectedOption(TEXT("PhysiqueFat")) : 0.0f;
+		? COI->GetFloatParameterSelectedOption(TEXT("PhysiqueFat")) : 0.5f;
 	const float CurMuscle = CO->ContainsParameter(TEXT("PhysiqueMuscle"))
 		? COI->GetFloatParameterSelectedOption(TEXT("PhysiqueMuscle")) : 0.0f;
-	Root->SetObjectField(TEXT("physique"), MurimWebUIInternal::BuildPhysiqueJson(CurFat, CurMuscle));
+	Root->SetObjectField(TEXT("physique"), MurimWebUIInternal::BuildPhysiqueJson(CurFat, CurMuscle, COI));
 
 	const bool bIsFemale = CO->GetName().Contains(TEXT("Female"), ESearchCase::IgnoreCase);
 	const float BaseHeightCm = bIsFemale ? 168.3f : 180.0f;
@@ -332,6 +438,10 @@ FString UMurimLobbyUIBridge::GetStudioStatusJson()
 	Studio->SetBoolField(TEXT("leftCollapsed"), OwnerSubsystem->IsLeftCollapsed());
 	Studio->SetBoolField(TEXT("rightCollapsed"), OwnerSubsystem->IsRightCollapsed());
 	Studio->SetStringField(TEXT("camPreset"), OwnerSubsystem->GetCurrentCameraPreset());
+	Studio->SetNumberField(TEXT("camYaw"), OwnerSubsystem->GetCameraRelYawDeg());
+	Studio->SetNumberField(TEXT("camPitch"), OwnerSubsystem->GetCameraOrbitPitchDeg());
+	Studio->SetNumberField(TEXT("camPanX"), OwnerSubsystem->GetCameraPanRightCm());
+	Studio->SetNumberField(TEXT("camPanY"), OwnerSubsystem->GetCameraPanUpCm());
 
 	return MurimWebUIInternal::SerializeJsonObject(Studio);
 }
@@ -456,19 +566,58 @@ FString UMurimLobbyUIBridge::SetFloatParam(const FString& ParamName, float Value
 	const float Clamped = FMath::Clamp(Value, MinV, MaxV);
 
 	COI->SetFloatParameterSelectedOption(ParamName, Clamped);
+
+	// Hybrid sync 1: moving Body Fat (PhysiqueFat) proportionally drives Face_Fat / Face_Gaunt
+	// (preserving additive AgeWeight cheek gauntness), while moving Face_Fat / Face_Gaunt directly overrides manually.
+	if (ParamName == TEXT("PhysiqueFat"))
+	{
+		const float Muscle = CO->ContainsParameter(TEXT("PhysiqueMuscle"))
+			? COI->GetFloatParameterSelectedOption(TEXT("PhysiqueMuscle")) : 0.0f;
+		const float CurAge = CO->ContainsParameter(TEXT("AgeWeight"))
+			? COI->GetFloatParameterSelectedOption(TEXT("AgeWeight")) : 0.0f;
+		const FMurimPhysiqueMorphWeights W = UMurimMutableTestLibrary::ComputeMurimPhysiqueWeights(Clamped, Muscle);
+		const MurimWebUIInternal::FMurimHybridAgeProfile AP = MurimWebUIInternal::ComputeHybridAgeProfile(CurAge, Clamped);
+		if (CO->ContainsParameter(TEXT("Face_Fat")))
+		{
+			COI->SetFloatParameterSelectedOption(TEXT("Face_Fat"), W.FaceFat);
+		}
+		if (CO->ContainsParameter(TEXT("Face_Gaunt")))
+		{
+			const FMutableParamUIMetadata GMeta = CO->GetParameterUIMetadata(TEXT("Face_Gaunt"));
+			const float GMax = (GMeta.MaximumValue > GMeta.MinimumValue) ? GMeta.MaximumValue : 1.8f;
+			COI->SetFloatParameterSelectedOption(TEXT("Face_Gaunt"), FMath::Clamp(W.FaceGaunt + AP.AgeFaceGauntAdd, 0.0f, GMax));
+		}
+	}
+
+	// Hybrid sync 2: moving Age (AgeWeight) proportionally links Hair SaltPepper, Eye Aging (ScleraWear/LimbalRing),
+	// and identity-safe elder facial geometry (Face_Gaunt, LipFullness, EarSize, NoseLength, EyeSize, subtle EyeBlink),
+	// while every individual slider remains freely editable as a manual override afterwards.
+	TSharedPtr<FJsonObject> AgeHybridSynced;
+	if (ParamName == TEXT("AgeWeight"))
+	{
+		AgeHybridSynced = MurimWebUIInternal::ApplyHybridAgeToInstance(COI, Clamped);
+	}
+
 	COI->UpdateSkeletalMeshAsync(true, true);
 
 	Res->SetBoolField(TEXT("ok"), true);
 	Res->SetStringField(TEXT("param"), ParamName);
 	Res->SetNumberField(TEXT("value"), Clamped);
 
-	if (ParamName == TEXT("PhysiqueFat") || ParamName == TEXT("PhysiqueMuscle"))
+	if (AgeHybridSynced.IsValid())
+	{
+		Res->SetObjectField(TEXT("hybridSync"), AgeHybridSynced.ToSharedRef());
+	}
+
+	if (ParamName == TEXT("PhysiqueFat") || ParamName == TEXT("PhysiqueMuscle")
+		|| ParamName == TEXT("Face_Fat") || ParamName == TEXT("Face_Gaunt")
+		|| ParamName == TEXT("AgeWeight"))
 	{
 		const float Fat = CO->ContainsParameter(TEXT("PhysiqueFat"))
-			? COI->GetFloatParameterSelectedOption(TEXT("PhysiqueFat")) : 0.0f;
+			? COI->GetFloatParameterSelectedOption(TEXT("PhysiqueFat")) : 0.5f;
 		const float Muscle = CO->ContainsParameter(TEXT("PhysiqueMuscle"))
 			? COI->GetFloatParameterSelectedOption(TEXT("PhysiqueMuscle")) : 0.0f;
-		Res->SetObjectField(TEXT("physique"), MurimWebUIInternal::BuildPhysiqueJson(Fat, Muscle));
+		Res->SetObjectField(TEXT("physique"), MurimWebUIInternal::BuildPhysiqueJson(Fat, Muscle, COI));
 	}
 
 	return MurimWebUIInternal::SerializeJsonObject(Res);
@@ -484,12 +633,28 @@ FString UMurimLobbyUIBridge::SetPhysique(float PhysiqueFat, float PhysiqueMuscle
 		return MurimWebUIInternal::SerializeJsonObject(Res);
 	}
 
-	const float F = FMath::Clamp(PhysiqueFat, -1.0f, 1.0f);
+	const float F = FMath::Clamp(PhysiqueFat, 0.0f, 1.0f);
 	const float M = FMath::Clamp(PhysiqueMuscle, 0.0f, 1.0f);
-	UMurimMutableTestLibrary::SetMurimPhysiqueOnInstance(COI, F, M, true);
+	UMurimMutableTestLibrary::SetMurimPhysiqueOnInstance(COI, F, M, false, true);
+	if (const UCustomizableObject* CO = COI->GetCustomizableObject())
+	{
+		if (CO->ContainsParameter(TEXT("AgeWeight")) && CO->ContainsParameter(TEXT("Face_Gaunt")))
+		{
+			const float CurAge = COI->GetFloatParameterSelectedOption(TEXT("AgeWeight"));
+			if (CurAge > 0.01f)
+			{
+				const FMurimPhysiqueMorphWeights W = UMurimMutableTestLibrary::ComputeMurimPhysiqueWeights(F, M);
+				const MurimWebUIInternal::FMurimHybridAgeProfile AP = MurimWebUIInternal::ComputeHybridAgeProfile(CurAge, F);
+				const FMutableParamUIMetadata GMeta = CO->GetParameterUIMetadata(TEXT("Face_Gaunt"));
+				const float GMax = (GMeta.MaximumValue > GMeta.MinimumValue) ? GMeta.MaximumValue : 1.8f;
+				COI->SetFloatParameterSelectedOption(TEXT("Face_Gaunt"), FMath::Clamp(W.FaceGaunt + AP.AgeFaceGauntAdd, 0.0f, GMax));
+			}
+		}
+	}
+	COI->UpdateSkeletalMeshAsync(true, true);
 
 	Res->SetBoolField(TEXT("ok"), true);
-	Res->SetObjectField(TEXT("physique"), MurimWebUIInternal::BuildPhysiqueJson(F, M));
+	Res->SetObjectField(TEXT("physique"), MurimWebUIInternal::BuildPhysiqueJson(F, M, COI));
 	return MurimWebUIInternal::SerializeJsonObject(Res);
 }
 
@@ -581,9 +746,54 @@ FString UMurimLobbyUIBridge::SetGender(const FString& Gender)
 
 	if (OldCOI && OldCO)
 	{
-		const float Fat = OldCO->ContainsParameter(TEXT("PhysiqueFat")) ? OldCOI->GetFloatParameterSelectedOption(TEXT("PhysiqueFat")) : 0.0f;
+		const float Fat = OldCO->ContainsParameter(TEXT("PhysiqueFat")) ? OldCOI->GetFloatParameterSelectedOption(TEXT("PhysiqueFat")) : 0.5f;
 		const float Mus = OldCO->ContainsParameter(TEXT("PhysiqueMuscle")) ? OldCOI->GetFloatParameterSelectedOption(TEXT("PhysiqueMuscle")) : 0.0f;
-		UMurimMutableTestLibrary::SetMurimPhysiqueOnInstance(NewCOI, Fat, Mus, false);
+		UMurimMutableTestLibrary::SetMurimPhysiqueOnInstance(NewCOI, Fat, Mus, false, true);
+
+		// Preserve any manual Face_Fat / Face_Gaunt override across Male <-> Female swap
+		if (OldCO->ContainsParameter(TEXT("Face_Fat")) && TargetCO->ContainsParameter(TEXT("Face_Fat")))
+		{
+			NewCOI->SetFloatParameterSelectedOption(TEXT("Face_Fat"), OldCOI->GetFloatParameterSelectedOption(TEXT("Face_Fat")));
+		}
+		if (OldCO->ContainsParameter(TEXT("Face_Gaunt")) && TargetCO->ContainsParameter(TEXT("Face_Gaunt")))
+		{
+			NewCOI->SetFloatParameterSelectedOption(TEXT("Face_Gaunt"), OldCOI->GetFloatParameterSelectedOption(TEXT("Face_Gaunt")));
+		}
+
+		// Preserve shared skin/aging/hybrid-linked/Paket2 appearance across Male <-> Female swap
+		static const TCHAR* SharedSkinFloats[] = {
+			TEXT("AgeWeight"), TEXT("AgeNormalStrength"), TEXT("Melanin"), TEXT("SkinRoughness"), TEXT("WrinkleStyle"),
+			TEXT("SaltPepper_Mix"), TEXT("ScleraWear"), TEXT("ScleraVeins"), TEXT("LimbalRing"), TEXT("IrisStyle"),
+			TEXT("BodyTattooStyle"), TEXT("BodyTattooOpacity"), TEXT("FaceTattooStyle"), TEXT("FaceTattooOpacity"),
+			TEXT("FrecklesStyle"), TEXT("FrecklesIntensity"),
+			TEXT("Sculpt_LipFullness"), TEXT("Sculpt_EarSize"), TEXT("Sculpt_NoseLength"), TEXT("Sculpt_EyeSize"), TEXT("EyeBlink")
+		};
+		for (const TCHAR* P : SharedSkinFloats)
+		{
+			if (OldCO->ContainsParameter(P) && TargetCO->ContainsParameter(P))
+			{
+				NewCOI->SetFloatParameterSelectedOption(P, OldCOI->GetFloatParameterSelectedOption(P));
+			}
+		}
+		if (OldCO->ContainsParameter(TEXT("TattooInkColor")) && TargetCO->ContainsParameter(TEXT("TattooInkColor")))
+		{
+			NewCOI->SetColorParameterSelectedOption(TEXT("TattooInkColor"), OldCOI->GetColorParameterSelectedOption(TEXT("TattooInkColor")));
+		}
+		if (OldCO->ContainsParameter(TEXT("SkinTintRGB")) && TargetCO->ContainsParameter(TEXT("SkinTintRGB")))
+		{
+			NewCOI->SetColorParameterSelectedOption(TEXT("SkinTintRGB"), OldCOI->GetColorParameterSelectedOption(TEXT("SkinTintRGB")));
+		}
+		if (OldCO->ContainsParameter(TEXT("FaceSkinIndex")) && TargetCO->ContainsParameter(TEXT("FaceSkinIndex")))
+		{
+			const FMutableParamUIMetadata TargetUI = TargetCO->GetParameterUIMetadata(TEXT("FaceSkinIndex"));
+			const float TargetMax = (TargetUI.MaximumValue > TargetUI.MinimumValue) ? TargetUI.MaximumValue : 7.0f;
+			const float ClampedIdx = FMath::Clamp(OldCOI->GetFloatParameterSelectedOption(TEXT("FaceSkinIndex")), 0.0f, TargetMax);
+			NewCOI->SetFloatParameterSelectedOption(TEXT("FaceSkinIndex"), ClampedIdx);
+		}
+		if (OldCO->ContainsParameter(TEXT("FaceSkinMix")) && TargetCO->ContainsParameter(TEXT("FaceSkinMix")))
+		{
+			NewCOI->SetFloatParameterSelectedOption(TEXT("FaceSkinMix"), OldCOI->GetFloatParameterSelectedOption(TEXT("FaceSkinMix")));
+		}
 
 		static const TCHAR* SharedEnums[] = { TEXT("Outfit_Head"), TEXT("Outfit_Torso"), TEXT("Outfit_Hands"), TEXT("Outfit_Legs"), TEXT("Outfit_Feet") };
 		for (const TCHAR* P : SharedEnums)
@@ -812,7 +1022,39 @@ FString UMurimLobbyUIBridge::ResetStateParams(const FString& StateName)
 
 	if (StateName == TEXT("Body"))
 	{
+		UMurimMutableTestLibrary::SetMurimPhysiqueOnInstance(COI, 0.5f, 0.0f, false, true);
+		if (CO->ContainsParameter(TEXT("AgeWeight")) && CO->ContainsParameter(TEXT("Face_Gaunt")))
+		{
+			const float CurAge = COI->GetFloatParameterSelectedOption(TEXT("AgeWeight"));
+			const MurimWebUIInternal::FMurimHybridAgeProfile AP = MurimWebUIInternal::ComputeHybridAgeProfile(CurAge, 0.5f);
+			COI->SetFloatParameterSelectedOption(TEXT("Face_Gaunt"), AP.AgeFaceGauntAdd);
+		}
 		SetHeightScale(1.0f);
+	}
+	else if (StateName == TEXT("Skin & Eyes"))
+	{
+		// AgeWeight reset to 0 -> cleanly restore hybrid-linked Hair/Eyes/Elder Face geometry too
+		MurimWebUIInternal::ApplyHybridAgeToInstance(COI, 0.0f);
+	}
+	else if (StateName == TEXT("Face Shape"))
+	{
+		// Re-sync Face_Fat / Face_Gaunt to current Body PhysiqueFat + AgeWeight
+		const float CurFat = CO->ContainsParameter(TEXT("PhysiqueFat"))
+			? COI->GetFloatParameterSelectedOption(TEXT("PhysiqueFat")) : 0.5f;
+		const float CurMus = CO->ContainsParameter(TEXT("PhysiqueMuscle"))
+			? COI->GetFloatParameterSelectedOption(TEXT("PhysiqueMuscle")) : 0.0f;
+		const float CurAge = CO->ContainsParameter(TEXT("AgeWeight"))
+			? COI->GetFloatParameterSelectedOption(TEXT("AgeWeight")) : 0.0f;
+		const FMurimPhysiqueMorphWeights W = UMurimMutableTestLibrary::ComputeMurimPhysiqueWeights(CurFat, CurMus);
+		const MurimWebUIInternal::FMurimHybridAgeProfile AP = MurimWebUIInternal::ComputeHybridAgeProfile(CurAge, CurFat);
+		if (CO->ContainsParameter(TEXT("Face_Fat")))
+		{
+			COI->SetFloatParameterSelectedOption(TEXT("Face_Fat"), W.FaceFat);
+		}
+		if (CO->ContainsParameter(TEXT("Face_Gaunt")))
+		{
+			COI->SetFloatParameterSelectedOption(TEXT("Face_Gaunt"), FMath::Clamp(W.FaceGaunt + AP.AgeFaceGauntAdd, 0.0f, 1.8f));
+		}
 	}
 	COI->UpdateSkeletalMeshAsync(true, true);
 	return GetFullStateJson();
@@ -876,7 +1118,7 @@ FString UMurimLobbyUIBridge::RandomizeState(const FString& StateName)
 
 	if (StateName == TEXT("Body"))
 	{
-		const float RandFat = FMath::FRandRange(-0.85f, 0.85f);
+		const float RandFat = FMath::FRandRange(0.08f, 0.92f);
 		const float RandMus = FMath::FRandRange(0.0f, 1.0f);
 		const float RandScale = FMath::FRandRange(0.94f, 1.06f);
 		SetHeightScale(RandScale);
@@ -909,6 +1151,11 @@ FString UMurimLobbyUIBridge::RandomizeState(const FString& StateName)
 			const float MaxV = (UI.MaximumValue > UI.MinimumValue) ? UI.MaximumValue : 1.0f;
 			if (StateName == TEXT("Face Shape"))
 			{
+				if (PName == TEXT("Face_Fat") || PName == TEXT("Face_Gaunt"))
+				{
+					// Keep facial weight synced with current Body PhysiqueFat during Face Shape randomize
+					continue;
+				}
 				// Pick sparse tasteful heritage weights instead of maxing all 44 scans
 				COI->SetFloatParameterSelectedOption(PName, (FMath::FRand() < 0.12f) ? FMath::FRandRange(0.2f, 0.75f) : 0.0f);
 			}
@@ -920,11 +1167,124 @@ FString UMurimLobbyUIBridge::RandomizeState(const FString& StateName)
 			{
 				COI->SetFloatParameterSelectedOption(PName, (FMath::FRand() < 0.15f) ? FMath::FRandRange(0.15f, 0.7f) : 0.0f);
 			}
+			else if (StateName == TEXT("Skin & Eyes"))
+			{
+				const bool bIsFem = CO->GetName().Contains(TEXT("Female"), ESearchCase::IgnoreCase);
+				if (PName == TEXT("FaceSkinIndex"))
+				{
+					COI->SetFloatParameterSelectedOption(PName, FMath::FloorToFloat(FMath::FRandRange(MinV, MaxV + 0.99f)));
+				}
+				else if (PName == TEXT("FaceSkinMix"))
+				{
+					COI->SetFloatParameterSelectedOption(PName, (FMath::FRand() < 0.12f) ? 0.0f : FMath::FRandRange(0.70f, 1.0f));
+				}
+				else if (PName == TEXT("WrinkleStyle"))
+				{
+					COI->SetFloatParameterSelectedOption(PName, FMath::FloorToFloat(FMath::FRandRange(0.0f, 3.99f)));
+				}
+				else if (PName == TEXT("SkinRoughness"))
+				{
+					COI->SetFloatParameterSelectedOption(PName, FMath::FRandRange(0.43f, 0.56f));
+				}
+				else if (PName == TEXT("AgeNormalStrength"))
+				{
+					COI->SetFloatParameterSelectedOption(PName, FMath::FRandRange(0.68f, 0.95f));
+				}
+				else if (PName == TEXT("StubbleIntensity"))
+				{
+					COI->SetFloatParameterSelectedOption(PName, bIsFem ? 0.0f : ((FMath::FRand() < 0.35f) ? FMath::FRandRange(0.15f, 0.65f) : 0.0f));
+				}
+				else if (PName == TEXT("ScarIntensity"))
+				{
+					COI->SetFloatParameterSelectedOption(PName, (FMath::FRand() < 0.20f) ? FMath::FRandRange(0.20f, 0.70f) : 0.0f);
+				}
+				else if (PName == TEXT("Melanin"))
+				{
+					COI->SetFloatParameterSelectedOption(PName, FMath::FRandRange(0.0f, 0.45f));
+				}
+				else if (PName == TEXT("UseModestyShorts"))
+				{
+					COI->SetFloatParameterSelectedOption(PName, 1.0f);
+				}
+				else if (PName == TEXT("IrisRadiusUV"))
+				{
+					COI->SetFloatParameterSelectedOption(PName, FMath::FRandRange(0.150f, 0.178f));
+				}
+				else if (PName == TEXT("AgeWeight"))
+				{
+					const float R = FMath::FRand();
+					const float RandAge = (R < 0.35f) ? FMath::FRandRange(0.0f, 0.25f)
+						: (R < 0.72f) ? FMath::FRandRange(0.25f, 0.68f) : FMath::FRandRange(0.68f, 1.0f);
+					COI->SetFloatParameterSelectedOption(PName, RandAge);
+				}
+				else if (PName == TEXT("IrisStyle"))
+				{
+					COI->SetFloatParameterSelectedOption(PName, FMath::FloorToFloat(FMath::FRandRange(0.0f, 8.99f)));
+				}
+				else if (PName == TEXT("BodyTattooStyle"))
+				{
+					COI->SetFloatParameterSelectedOption(PName, (FMath::FRand() < 0.22f) ? FMath::FloorToFloat(FMath::FRandRange(1.0f, 8.99f)) : 0.0f);
+				}
+				else if (PName == TEXT("BodyTattooOpacity") || PName == TEXT("FaceTattooOpacity"))
+				{
+					COI->SetFloatParameterSelectedOption(PName, FMath::FRandRange(0.70f, 0.92f));
+				}
+				else if (PName == TEXT("FaceTattooStyle"))
+				{
+					COI->SetFloatParameterSelectedOption(PName, (FMath::FRand() < 0.16f) ? FMath::FloorToFloat(FMath::FRandRange(1.0f, 4.99f)) : 0.0f);
+				}
+				else if (PName == TEXT("BodyHairStyle"))
+				{
+					COI->SetFloatParameterSelectedOption(PName, FMath::FloorToFloat(FMath::FRandRange(0.0f, 4.99f)));
+				}
+				else if (PName == TEXT("BodyHairIntensity"))
+				{
+					COI->SetFloatParameterSelectedOption(PName, bIsFem ? 0.0f : ((FMath::FRand() < 0.42f) ? FMath::FRandRange(0.25f, 0.80f) : 0.0f));
+				}
+				else if (PName == TEXT("FrecklesStyle"))
+				{
+					COI->SetFloatParameterSelectedOption(PName, FMath::FloorToFloat(FMath::FRandRange(0.0f, 3.99f)));
+				}
+				else if (PName == TEXT("FrecklesIntensity"))
+				{
+					COI->SetFloatParameterSelectedOption(PName, (FMath::FRand() < 0.26f) ? FMath::FRandRange(0.22f, 0.72f) : 0.0f);
+				}
+				else if (PName == TEXT("LipstickIntensity"))
+				{
+					COI->SetFloatParameterSelectedOption(PName, bIsFem ? ((FMath::FRand() < 0.45f) ? FMath::FRandRange(0.25f, 0.72f) : 0.0f) : 0.0f);
+				}
+				else if (PName == TEXT("BlushIntensity"))
+				{
+					COI->SetFloatParameterSelectedOption(PName, bIsFem ? ((FMath::FRand() < 0.40f) ? FMath::FRandRange(0.20f, 0.55f) : 0.0f) : 0.0f);
+				}
+				else if (PName == TEXT("EyeshadowIntensity"))
+				{
+					COI->SetFloatParameterSelectedOption(PName, bIsFem ? ((FMath::FRand() < 0.35f) ? FMath::FRandRange(0.20f, 0.60f) : 0.0f) : 0.0f);
+				}
+				else if (PName == TEXT("EyelinerIntensity"))
+				{
+					COI->SetFloatParameterSelectedOption(PName, bIsFem ? ((FMath::FRand() < 0.45f) ? FMath::FRandRange(0.35f, 0.85f) : 0.0f) : 0.0f);
+				}
+				else if (PName == TEXT("LimbalRing") || PName == TEXT("ScleraWear") || PName == TEXT("ScleraVeins"))
+				{
+					// Driven coherently by hybrid AgeWeight sync after loop
+					continue;
+				}
+				else
+				{
+					COI->SetFloatParameterSelectedOption(PName, FMath::FRandRange(MinV, MaxV * 0.65f));
+				}
+			}
 			else
 			{
 				COI->SetFloatParameterSelectedOption(PName, FMath::FRandRange(MinV, MaxV * 0.7f));
 			}
 		}
+	}
+
+	if (StateName == TEXT("Skin & Eyes") && CO->ContainsParameter(TEXT("AgeWeight")))
+	{
+		MurimWebUIInternal::ApplyHybridAgeToInstance(COI, COI->GetFloatParameterSelectedOption(TEXT("AgeWeight")));
 	}
 
 	COI->UpdateSkeletalMeshAsync(true, true);
@@ -1213,47 +1573,85 @@ FString UMurimLobbyUIBridge::SetCameraPreset(const FString& PresetName)
 		return TEXT("{}");
 	}
 
-	AActor* CharActor = OwnerSubsystem->ResolveCharacterActor();
-	const float BaseYaw = OwnerSubsystem->GetInitialCharacterYaw();
-
 	if (PresetName == TEXT("body"))
 	{
+		OwnerSubsystem->ResetCameraPanTarget();
 		OwnerSubsystem->SyncLegacyStateCamera(TEXT("Outfit"));
 	}
 	else if (PresetName == TEXT("head"))
 	{
+		OwnerSubsystem->ResetCameraPanTarget();
 		OwnerSubsystem->SyncLegacyStateCamera(TEXT("Face Shape"));
 	}
-	else if (CharActor)
+	else if (PresetName == TEXT("reset"))
 	{
-		FRotator Rot = CharActor->GetActorRotation();
-		if (PresetName == TEXT("front") || PresetName == TEXT("reset"))
+		// Snap character back to InitialCharYaw BEFORE SyncLegacyStateCamera("Outfit")
+		// so DGGUI reads the front CameraSocket at 0 deg instead of an old rotated yaw!
+		if (AActor* CharActor = OwnerSubsystem->ResolveCharacterActor())
 		{
-			Rot.Yaw = BaseYaw;
-			CharActor->SetActorRotation(Rot);
-			if (PresetName == TEXT("reset"))
-			{
-				OwnerSubsystem->SyncLegacyStateCamera(TEXT("Outfit"));
-			}
-		}
-		else if (PresetName == TEXT("side_l"))
-		{
-			Rot.Yaw = BaseYaw + 90.0f;
+			FRotator Rot = CharActor->GetActorRotation();
+			Rot.Yaw = OwnerSubsystem->GetInitialCharacterYaw();
 			CharActor->SetActorRotation(Rot);
 		}
-		else if (PresetName == TEXT("side_r"))
-		{
-			Rot.Yaw = BaseYaw - 90.0f;
-			CharActor->SetActorRotation(Rot);
-		}
-		else if (PresetName == TEXT("back"))
-		{
-			Rot.Yaw = BaseYaw + 180.0f;
-			CharActor->SetActorRotation(Rot);
-		}
+		OwnerSubsystem->SetTargetCameraOrbit(0.0f, 0.0f, true);
+		OwnerSubsystem->SyncLegacyStateCamera(TEXT("Outfit"));
+	}
+	else if (PresetName == TEXT("front"))
+	{
+		OwnerSubsystem->SetTargetCameraOrbit(0.0f, 0.0f, false);
+	}
+	else if (PresetName == TEXT("side_l"))
+	{
+		OwnerSubsystem->SetTargetCameraOrbit(90.0f, 0.0f, false);
+	}
+	else if (PresetName == TEXT("side_r"))
+	{
+		OwnerSubsystem->SetTargetCameraOrbit(-90.0f, 0.0f, false);
+	}
+	else if (PresetName == TEXT("back"))
+	{
+		OwnerSubsystem->SetTargetCameraOrbit(180.0f, 0.0f, false);
+	}
+	else if (PresetName == TEXT("top"))
+	{
+		OwnerSubsystem->SetTargetCameraOrbit(OwnerSubsystem->GetCameraRelYawDeg(), 58.0f, false);
+	}
+	else if (PresetName == TEXT("bottom"))
+	{
+		OwnerSubsystem->SetTargetCameraOrbit(OwnerSubsystem->GetCameraRelYawDeg(), -30.0f, false);
 	}
 
 	OwnerSubsystem->SetCurrentCameraPreset(PresetName);
+	return GetStudioStatusJson();
+}
+
+FString UMurimLobbyUIBridge::SetCameraOrbit(float YawDeg, float PitchDeg)
+{
+	if (!OwnerSubsystem)
+	{
+		return TEXT("{\"ok\":false}");
+	}
+	OwnerSubsystem->SetTargetCameraOrbit(YawDeg, PitchDeg, false);
+	return GetStudioStatusJson();
+}
+
+FString UMurimLobbyUIBridge::OrbitCameraDelta(float DeltaYawDeg, float DeltaPitchDeg)
+{
+	if (!OwnerSubsystem)
+	{
+		return TEXT("{\"ok\":false}");
+	}
+	OwnerSubsystem->AddCameraOrbitDelta(DeltaYawDeg, DeltaPitchDeg);
+	return TEXT("{\"ok\":true}");
+}
+
+FString UMurimLobbyUIBridge::ResetCameraPan()
+{
+	if (!OwnerSubsystem)
+	{
+		return TEXT("{\"ok\":false}");
+	}
+	OwnerSubsystem->ResetCameraPanTarget();
 	return GetStudioStatusJson();
 }
 
@@ -1479,36 +1877,46 @@ void UMurimLobbyWebUISubsystem::Tick(float DeltaTime)
 		return;
 	}
 
-	// Proactive pre-wrap + post-wrap guard for non-seamless looping action clips
-	// (Turn180, JumpRoll, Hurdle, Katana Combo, SitBench, Slide, Climb, GetUp):
-	// pre-empt the wrap right before PlayLen AND catch any external wrap so the single-frame
-	// skeleton snap NEVER injects a supersonic velocity/flicker wave into Chaos Cloth!
+	// Update Middle-Click Viewport Pan, smooth 3D ViewCube orbit interpolation, and live camera telemetry push
+	UpdateViewportCameraControls(DeltaTime);
+
+	// Fallback proactive wrap guard ONLY when the character has no UMurimClothSyncComponent
+	// (UMurimClothSyncComponent performs automatic bone-seam detection for all animations and
+	// handles discontinuous clips cleanly without resetting seamless loops or double-resetting).
 	if (bAnimPlaying && !bAnimPaused && CurrentAnimIndex >= 6)
 	{
 		if (USkeletalMeshComponent* Body = ResolveBodyMeshComponent())
 		{
-			const float CurPos = Body->GetPosition();
-			float PlayLen = 0.0f;
-			if (const UAnimSequenceBase* AnimAsset = Cast<UAnimSequenceBase>(Body->AnimationData.AnimToPlay))
+			const bool bHandledByClothSync = (Body->GetOwner() && Body->GetOwner()->FindComponentByClass<UMurimClothSyncComponent>() != nullptr);
+			if (!bHandledByClothSync)
 			{
-				PlayLen = AnimAsset->GetPlayLength();
-			}
-			const float PreWrapMargin = FMath::Max(0.05f, DeltaTime * 2.5f * FMath::Max(0.5f, AnimSpeed));
-			if (PlayLen > 0.3f && CurPos >= PlayLen - PreWrapMargin)
-			{
-				Body->SetPosition(0.0f, false);
-				Body->TickAnimation(0.0f, false);
-				Body->RefreshBoneTransforms();
-				Body->ForceClothNextUpdateTeleportAndReset();
-				LastPolledAnimPos = 0.0f;
+				const float CurPos = Body->GetPosition();
+				float PlayLen = 0.0f;
+				if (const UAnimSequenceBase* AnimAsset = Cast<UAnimSequenceBase>(Body->AnimationData.AnimToPlay))
+				{
+					PlayLen = AnimAsset->GetPlayLength();
+				}
+				const float PreWrapMargin = FMath::Max(0.05f, DeltaTime * 2.5f * FMath::Max(0.5f, AnimSpeed));
+				if (PlayLen > 0.3f && CurPos >= PlayLen - PreWrapMargin)
+				{
+					Body->SetPosition(0.0f, false);
+					Body->TickAnimation(0.0f, false);
+					Body->RefreshBoneTransforms();
+					Body->ForceClothNextUpdateTeleportAndReset();
+					LastPolledAnimPos = 0.0f;
+				}
+				else
+				{
+					if (LastPolledAnimPos >= 0.0f && CurPos < LastPolledAnimPos - 0.15f)
+					{
+						Body->ForceClothNextUpdateTeleportAndReset();
+					}
+					LastPolledAnimPos = CurPos;
+				}
 			}
 			else
 			{
-				if (LastPolledAnimPos >= 0.0f && CurPos < LastPolledAnimPos - 0.15f)
-				{
-					Body->ForceClothNextUpdateTeleportAndReset();
-				}
-				LastPolledAnimPos = CurPos;
+				LastPolledAnimPos = -1.0f;
 			}
 		}
 	}
@@ -1958,6 +2366,194 @@ void UMurimLobbyWebUISubsystem::SyncLegacyStateCamera(const FString& StateName)
 					It->DestroyValue_InContainer(ParamBuf.GetData());
 				}
 			}
+		}
+	}
+}
+
+void UMurimLobbyWebUISubsystem::SetTargetCameraOrbit(float RelYawDeg, float PitchDeg, bool bResetPan)
+{
+	TargetCharYawDeg = FMath::UnwindDegrees(InitialCharYaw + RelYawDeg);
+	bHasTargetYawLerp = true;
+	TargetOrbitPitchDeg = FMath::Clamp(PitchDeg, -38.0f, 70.0f);
+	if (bResetPan)
+	{
+		TargetPanRightCm = 0.0f;
+		TargetPanUpCm = 0.0f;
+	}
+}
+
+void UMurimLobbyWebUISubsystem::AddCameraOrbitDelta(float DeltaYawDeg, float DeltaPitchDeg)
+{
+	bHasTargetYawLerp = false;
+	if (AActor* CharActor = ResolveCharacterActor())
+	{
+		FRotator Rot = CharActor->GetActorRotation();
+		Rot.Yaw = FMath::UnwindDegrees(Rot.Yaw + DeltaYawDeg);
+		CharActor->SetActorRotation(Rot);
+	}
+	TargetOrbitPitchDeg = FMath::Clamp(TargetOrbitPitchDeg + DeltaPitchDeg, -38.0f, 70.0f);
+}
+
+void UMurimLobbyWebUISubsystem::ResetCameraPanTarget()
+{
+	TargetPanRightCm = 0.0f;
+	TargetPanUpCm = 0.0f;
+}
+
+void UMurimLobbyWebUISubsystem::UpdateViewportCameraControls(float DeltaTime)
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	APlayerController* PC = World->GetFirstPlayerController();
+	AActor* CharActor = ResolveCharacterActor();
+	if (!PC || !CharActor)
+	{
+		return;
+	}
+
+	AActor* ViewTarget = PC->GetViewTarget();
+	UCameraComponent* CamComp = ViewTarget ? ViewTarget->FindComponentByClass<UCameraComponent>() : nullptr;
+
+	// Cancel preset yaw lerp if user manually orbits with RMB in viewport
+	if (PC->IsInputKeyDown(EKeys::RightMouseButton) || PC->IsInputKeyDown(EKeys::LeftMouseButton))
+	{
+		bHasTargetYawLerp = false;
+	}
+
+	// 1. Middle-Mouse-Button (MMB) Drag Panning in open 3D viewport
+	const bool bMMBDown = PC->IsInputKeyDown(EKeys::MiddleMouseButton);
+	float MX = 0.0f, MY = 0.0f;
+	const bool bHasMouse = PC->GetMousePosition(MX, MY);
+	if (bMMBDown && bHasMouse)
+	{
+		int32 VX = 0, VY = 0;
+		PC->GetViewportSize(VX, VY);
+		float DpiScale = 1.0f;
+		if (UGameViewportClient* GVC = World->GetGameViewport())
+		{
+			DpiScale = FMath::Max(0.5f, GVC->GetDPIScale());
+		}
+		const float LeftGuard = (bLeftCollapsed ? 76.0f : 410.0f) * DpiScale;
+		const float RightGuard = static_cast<float>(VX) - (bRightCollapsed ? 76.0f : 350.0f) * DpiScale;
+		const bool bInCenter = (VX <= 0) || (MX >= LeftGuard && MX <= RightGuard);
+
+		if (!bIsMiddleMousePanning)
+		{
+			if (bInCenter)
+			{
+				bIsMiddleMousePanning = true;
+				LastPanMouseX = MX;
+				LastPanMouseY = MY;
+			}
+		}
+		else
+		{
+			const float DX = MX - LastPanMouseX;
+			const float DY = MY - LastPanMouseY;
+			LastPanMouseX = MX;
+			LastPanMouseY = MY;
+
+			float DistCm = 360.0f;
+			if (ViewTarget)
+			{
+				const FVector CharPivot = CharActor->GetActorLocation() + FVector(0.0f, 0.0f, 100.0f);
+				DistCm = FMath::Clamp(FVector::Dist(ViewTarget->GetActorLocation(), CharPivot), 60.0f, 900.0f);
+			}
+			const float PanSens = 0.25f * FMath::Clamp(DistCm / 320.0f, 0.16f, 2.2f);
+			// Natural hand-tool drag: dragging mouse right moves character right -> camera pans left (-DX);
+			// dragging mouse down moves character down -> camera pans up (+DY).
+			TargetPanRightCm = FMath::Clamp(TargetPanRightCm - DX * PanSens, -160.0f, 160.0f);
+			TargetPanUpCm = FMath::Clamp(TargetPanUpCm + DY * PanSens, -110.0f, 130.0f);
+		}
+	}
+	else
+	{
+		bIsMiddleMousePanning = false;
+	}
+
+	// 2. Smoothly interpolate Character Yaw (when triggered by ViewCube face click)
+	if (bHasTargetYawLerp)
+	{
+		FRotator CurRot = CharActor->GetActorRotation();
+		const float DeltaY = FMath::FindDeltaAngleDegrees(CurRot.Yaw, TargetCharYawDeg);
+		if (FMath::Abs(DeltaY) < 0.15f)
+		{
+			CurRot.Yaw = TargetCharYawDeg;
+			bHasTargetYawLerp = false;
+		}
+		else
+		{
+			CurRot.Yaw = FMath::UnwindDegrees(CurRot.Yaw + DeltaY * FMath::Clamp(DeltaTime * 11.0f, 0.0f, 1.0f));
+		}
+		CharActor->SetActorRotation(CurRot);
+	}
+
+	// 3. Smoothly apply Pitch Orbit + Screen-Space Pan onto CameraComponent's Relative Transform
+	// (Preserves 100% compatibility with DGGUI's CameraActor zoom & state framing!)
+	CurrentPanRightCm = FMath::FInterpTo(CurrentPanRightCm, TargetPanRightCm, DeltaTime, 18.0f);
+	CurrentPanUpCm = FMath::FInterpTo(CurrentPanUpCm, TargetPanUpCm, DeltaTime, 18.0f);
+	CurrentOrbitPitchDeg = FMath::FInterpTo(CurrentOrbitPitchDeg, TargetOrbitPitchDeg, DeltaTime, 11.0f);
+
+	if (CamComp && ViewTarget)
+	{
+		const FVector CharPivot = CharActor->GetActorLocation() + FVector(0.0f, 0.0f, 100.0f);
+		const float DistCm = FMath::Clamp(FVector::Dist(ViewTarget->GetActorLocation(), CharPivot), 65.0f, 900.0f);
+		const float PitchRad = FMath::DegreesToRadians(CurrentOrbitPitchDeg);
+		const float SinP = FMath::Sin(PitchRad);
+		const float CosP = FMath::Cos(PitchRad);
+
+		// Orbit around character pivot at local (+DistCm, 0, 0), then offset along pitched camera Right & Up
+		const float LocalX = DistCm * (1.0f - CosP) + CurrentPanUpCm * SinP;
+		const float LocalY = CurrentPanRightCm;
+		const float LocalZ = DistCm * SinP + CurrentPanUpCm * CosP;
+
+		CamComp->SetRelativeLocation(FVector(LocalX, LocalY, LocalZ));
+		CamComp->SetRelativeRotation(FRotator(-CurrentOrbitPitchDeg, 0.0f, 0.0f));
+	}
+
+	// 4. Compute exact live relative viewing angle (Yaw, Pitch) and stream to 3D ViewCube in RightBrowser
+	float CamAzimuthDelta = 0.0f;
+	if (ViewTarget)
+	{
+		const FVector Delta2D = ViewTarget->GetActorLocation() - CharActor->GetActorLocation();
+		if (Delta2D.SizeSquared2D() > 1.0f)
+		{
+			const float CurAz = FMath::RadiansToDegrees(FMath::Atan2(Delta2D.Y, Delta2D.X));
+			if (!bCapturedInitCamAzimuth)
+			{
+				InitialCamAzimuthDeg = CurAz;
+				bCapturedInitCamAzimuth = true;
+			}
+			CamAzimuthDelta = FMath::UnwindDegrees(CurAz - InitialCamAzimuthDeg);
+		}
+	}
+
+	const float RelYaw = FMath::UnwindDegrees((CharActor->GetActorRotation().Yaw - InitialCharYaw) - CamAzimuthDelta);
+	const float CurPitch = CurrentOrbitPitchDeg;
+
+	CamTelemetryAccum += DeltaTime;
+	const bool bChanged =
+		FMath::Abs(FMath::FindDeltaAngleDegrees(LastSentCamYaw, RelYaw)) > 0.25f ||
+		FMath::Abs(LastSentCamPitch - CurPitch) > 0.20f ||
+		FMath::Abs(LastSentPanX - CurrentPanRightCm) > 0.40f ||
+		FMath::Abs(LastSentPanY - CurrentPanUpCm) > 0.40f;
+
+	if (bChanged && CamTelemetryAccum >= 0.032f)
+	{
+		CamTelemetryAccum = 0.0f;
+		LastSentCamYaw = RelYaw;
+		LastSentCamPitch = CurPitch;
+		LastSentPanX = CurrentPanRightCm;
+		LastSentPanY = CurrentPanUpCm;
+
+		if (RightBrowser.IsValid())
+		{
+			RightBrowser->ExecuteJavascript(FString::Printf(
+				TEXT("window.onMurimCameraPose && window.onMurimCameraPose(%.2f, %.2f, %.1f, %.1f);"),
+				RelYaw, CurPitch, CurrentPanRightCm, CurrentPanUpCm));
 		}
 	}
 }

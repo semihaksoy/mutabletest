@@ -73,7 +73,7 @@ public:
 	UFUNCTION()
 	FString SetFloatParam(const FString& ParamName, float Value);
 
-	/** Atomically sets 2-stat physique (PhysiqueFat in [-1,1], PhysiqueMuscle in [0,1]). */
+	/** Atomically sets 2-stat physique (PhysiqueFat in [0,1] where 0.5=Normal, PhysiqueMuscle in [0,1]). */
 	UFUNCTION()
 	FString SetPhysique(float PhysiqueFat, float PhysiqueMuscle);
 
@@ -151,9 +151,21 @@ public:
 	UFUNCTION()
 	FString SetBackstopEnabled(bool bEnabled);
 
-	/** Camera & character turn presets: front, side_l, side_r, back, body, head, reset. */
+	/** Camera & character turn presets: front, side_l, side_r, back, top, bottom, body, head, reset. */
 	UFUNCTION()
 	FString SetCameraPreset(const FString& PresetName);
+
+	/** Directly sets character turntable yaw (deg relative to front) and camera elevation pitch (deg) from 3D ViewCube. */
+	UFUNCTION()
+	FString SetCameraOrbit(float YawDeg, float PitchDeg);
+
+	/** Applies smooth interactive drag delta (degrees) from the 3D ViewCube gizmo. */
+	UFUNCTION()
+	FString OrbitCameraDelta(float DeltaYawDeg, float DeltaPitchDeg);
+
+	/** Resets middle-click viewport pan offset back to center. */
+	UFUNCTION()
+	FString ResetCameraPan();
 
 	/** Runs native C++ 3D Clothing & Capsule QA Auditor live on current character pose. */
 	UFUNCTION()
@@ -224,10 +236,17 @@ public:
 	bool IsRightCollapsed() const { return bRightCollapsed; }
 	const FString& GetCurrentCameraPreset() const { return CurrentCamPreset; }
 	float GetInitialCharacterYaw() const { return InitialCharYaw; }
+	float GetCameraRelYawDeg() const { return LastSentCamYaw; }
+	float GetCameraOrbitPitchDeg() const { return CurrentOrbitPitchDeg; }
+	float GetCameraPanRightCm() const { return CurrentPanRightCm; }
+	float GetCameraPanUpCm() const { return CurrentPanUpCm; }
 
 	void SetAnimState(int32 InIndex, bool bInPlaying, bool bInPaused, float InSpeed);
 	void SetClothToggleState(bool bInCloth, bool bInCapPhys, bool bInDrawCaps, bool bInBackstop);
 	void SetCurrentCameraPreset(const FString& InPreset) { CurrentCamPreset = InPreset; }
+	void SetTargetCameraOrbit(float RelYawDeg, float PitchDeg, bool bResetPan = false);
+	void AddCameraOrbitDelta(float DeltaYawDeg, float DeltaPitchDeg);
+	void ResetCameraPanTarget();
 
 	/** Smoothly triggers DGGUI state camera transition while keeping DGGUI invisible. */
 	void SyncLegacyStateCamera(const FString& StateName);
@@ -246,6 +265,7 @@ private:
 	void UnmountWebOverlay();
 	void SuppressLegacyWidgets();
 	void ApplyInitialCameraZoom(UUserWidget* Dggui);
+	void UpdateViewportCameraControls(float DeltaTime);
 	bool IsMurimLobbyWorld() const;
 	void PopulateStudioAnimations();
 	FString BuildHtmlFileUrl(const FString& RelativeFilename) const;
@@ -255,6 +275,27 @@ private:
 	bool bAppliedInitialCamZoom = false;
 	float StartupElapsedSec = 0.0f;
 	float LegacySuppressAccum = 0.0f;
+
+	// Viewport Middle-Click Pan & 3D ViewCube Pitch/Yaw Sync
+	bool bIsMiddleMousePanning = false;
+	float LastPanMouseX = 0.0f;
+	float LastPanMouseY = 0.0f;
+	float TargetPanRightCm = 0.0f;
+	float TargetPanUpCm = 0.0f;
+	float CurrentPanRightCm = 0.0f;
+	float CurrentPanUpCm = 0.0f;
+
+	float TargetOrbitPitchDeg = 0.0f;
+	float CurrentOrbitPitchDeg = 0.0f;
+	bool bHasTargetYawLerp = false;
+	float TargetCharYawDeg = 0.0f;
+	bool bCapturedInitCamAzimuth = false;
+	float InitialCamAzimuthDeg = 90.0f;
+	float LastSentCamYaw = 0.0f;
+	float LastSentCamPitch = 0.0f;
+	float LastSentPanX = 0.0f;
+	float LastSentPanY = 0.0f;
+	float CamTelemetryAccum = 0.0f;
 
 	bool bLeftCollapsed = false;
 	bool bRightCollapsed = false;

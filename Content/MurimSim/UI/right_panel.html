@@ -5,22 +5,20 @@
   <title>MurimSim Studio Panel</title>
   <link rel="stylesheet" href="murim_theme.css" />
   <style>
-    .cat-pills { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
-    .cat-pills .mini-pill { padding: 3px 2px; text-align: center; }
     .timeline-row {
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      padding: 8px 9px;
+      gap: 8px;
+      padding: 10px 11px;
       border-radius: var(--radius-md);
       background: var(--bg-input);
-      border: 1px solid rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.07);
     }
     .timeline-meta {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 11px;
+      font-size: 11.5px;
     }
     .speed-row {
       display: flex;
@@ -37,21 +35,103 @@
       display: flex;
       flex-direction: column;
       gap: 4px;
-      max-height: 180px;
+      max-height: 200px;
       overflow-y: auto;
     }
     .audit-item {
-      padding: 5px 8px;
+      padding: 6px 9px;
       border-radius: 4px;
       background: var(--bg-input);
       border-left: 2px solid var(--danger);
       font-family: var(--font-mono);
-      font-size: 10.5px;
+      font-size: 11px;
       color: var(--text-secondary);
     }
     .audit-item.ok {
       border-left-color: var(--jade);
       color: #9ae8ca;
+    }
+    .cat-tag {
+      flex-shrink: 0;
+      padding: 1px 6px;
+      border-radius: 3px;
+      background: rgba(201, 166, 107, 0.14);
+      border: 1px solid rgba(201, 166, 107, 0.28);
+      color: var(--gold);
+      font-size: 9.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .viewcube-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 8px 8px 6px;
+      border-radius: var(--radius-md);
+      background: radial-gradient(circle at 50% 42%, rgba(201, 166, 107, 0.09) 0%, rgba(14, 16, 22, 0.85) 75%);
+      border: 1px solid rgba(201, 166, 107, 0.22);
+      user-select: none;
+      overflow: hidden;
+    }
+    .viewcube-canvas {
+      width: 196px;
+      height: 184px;
+      display: block;
+      cursor: grab;
+    }
+    .viewcube-canvas.is-dragging {
+      cursor: grabbing;
+    }
+    .viewcube-canvas.is-hover-face {
+      cursor: pointer;
+    }
+    .viewcube-meta-bar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 2px;
+      padding-top: 5px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+    .viewcube-angle-badge {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: #e5c88e;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+    }
+    .viewcube-pan-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(201, 166, 107, 0.16);
+      border: 1px solid rgba(229, 200, 142, 0.42);
+      color: #f0d7a3;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .viewcube-pan-pill:hover {
+      background: rgba(201, 166, 107, 0.28);
+    }
+    .viewcube-hints {
+      width: 100%;
+      text-align: center;
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-top: 4px;
+      letter-spacing: 0.01em;
+    }
+    .viewcube-hints b {
+      color: var(--text-secondary);
+      font-weight: 600;
     }
   </style>
 </head>
@@ -64,7 +144,7 @@
     <span class="dock-label">STUDIO</span>
   </div>
 
-  <!-- Refactored 3-Tab Studio Shell (Zero Overflow!) -->
+  <!-- Clean 3-Tab Studio Shell -->
   <div class="murim-shell">
     <div class="panel-header">
       <div class="brand-block">
@@ -87,14 +167,12 @@
       </div>
     </div>
 
-    <!-- Clean 3-Tab Studio Bar -->
     <div class="nav-bar" id="studioNav">
       <button class="nav-tab active" data-tab="anim">Animation</button>
-      <button class="nav-tab" data-tab="physics">Physics &amp; View</button>
-      <button class="nav-tab" data-tab="qa">QA &amp; Dev</button>
+      <button class="nav-tab" data-tab="physics">Physics</button>
+      <button class="nav-tab" data-tab="qa">Tools</button>
     </div>
 
-    <!-- Dynamic Tab Body (Fits 100% cleanly on screen!) -->
     <div class="panel-body" id="studioBody">
       <div class="panel-subtitle">Connecting to Studio...</div>
     </div>
@@ -102,15 +180,68 @@
 
   <script>
     (function () {
-      const CATS = ["All", "Base", "Locomotion", "Agility", "Combat"];
-      const SPEEDS = [0.25, 0.5, 1.0, 1.5];
+      const SPEEDS = [0.5, 1.0, 1.5];
 
       let studio = null;
       let fullState = null;
-      let activeTab = "anim"; // anim | physics | qa
-      let activeCat = "All";
+      let activeTab = "anim";
       let isScrubbing = false;
       let lastAudit = null;
+
+      // Live 3D ViewCube state (synced real-time from UE5 C++ via window.onMurimCameraPose)
+      let camPose = { yaw: 0, pitch: 0, panX: 0, panY: 0 };
+      let viewCubeRedrawFn = null;
+
+      let openDropdownItem = null;
+      let openDropdownPanel = null;
+      let openDropdownAnchor = null;
+
+      function positionOpenDropdown() {
+        if (!openDropdownPanel || !openDropdownAnchor) return;
+        const rect = openDropdownAnchor.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) { closeOpenDropdown(); return; }
+        const vh = window.innerHeight || 900;
+        const pad = 10;
+        const gap = 4;
+        const spaceBelow = vh - rect.bottom - pad;
+        const spaceAbove = rect.top - pad;
+        const hasSearch = !!openDropdownPanel.querySelector(".cycle-dd-search");
+        const searchReserve = hasSearch ? 36 : 6;
+        const listEl = openDropdownPanel.querySelector(".cycle-dd-list");
+
+        openDropdownPanel.style.left = `${Math.round(rect.left)}px`;
+        openDropdownPanel.style.width = `${Math.round(rect.width)}px`;
+
+        if (spaceBelow >= 170 || spaceBelow >= spaceAbove) {
+          openDropdownPanel.style.top = `${Math.round(rect.bottom + gap)}px`;
+          openDropdownPanel.style.bottom = "auto";
+          if (listEl) listEl.style.maxHeight = `${Math.max(120, Math.min(260, Math.floor(spaceBelow - searchReserve - gap)))}px`;
+        } else {
+          openDropdownPanel.style.top = "auto";
+          openDropdownPanel.style.bottom = `${Math.round(vh - rect.top + gap)}px`;
+          if (listEl) listEl.style.maxHeight = `${Math.max(120, Math.min(260, Math.floor(spaceAbove - searchReserve - gap)))}px`;
+        }
+      }
+
+      function closeOpenDropdown() {
+        if (openDropdownItem) { openDropdownItem.classList.remove("is-open"); openDropdownItem = null; }
+        if (openDropdownPanel) {
+          openDropdownPanel.classList.remove("is-open");
+          if (openDropdownPanel.parentNode) openDropdownPanel.parentNode.removeChild(openDropdownPanel);
+          openDropdownPanel = null;
+        }
+        openDropdownAnchor = null;
+      }
+
+      document.addEventListener("click", (ev) => {
+        if (!openDropdownItem) return;
+        const inItem = openDropdownItem.contains(ev.target);
+        const inPanel = openDropdownPanel && openDropdownPanel.contains(ev.target);
+        if (!inItem && !inPanel) closeOpenDropdown();
+      });
+      document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeOpenDropdown(); });
+      document.getElementById("studioBody").addEventListener("scroll", () => { if (openDropdownPanel) closeOpenDropdown(); });
+      window.addEventListener("resize", () => { if (openDropdownPanel) positionOpenDropdown(); });
 
       function getBridge() {
         return window.ue && window.ue.murim ? window.ue.murim : null;
@@ -141,65 +272,152 @@
         txt.textContent = `${s.animName || "A-Pose"} · ${mode}`;
       }
 
-      function renderAnimTab(container) {
-        // 1. Animation Clips
-        const clipSec = document.createElement("div");
-        clipSec.className = "section";
-        clipSec.innerHTML = `<div class="section-head"><span class="section-label">Clip Selection</span><button class="mini-pill" id="btnAPose">A-Pose</button></div>`;
-        clipSec.querySelector("#btnAPose").onclick = async () => {
-          const s = await callBridge("resettoapose");
+      function createAnimDropdown() {
+        const anims = (studio && studio.animations) || [];
+        const curIdx = typeof studio.animIndex === "number" ? studio.animIndex : 0;
+        const curAnim = anims.find((a) => a.index === curIdx) || anims[0] || { index: 0, name: "A-Pose", category: "Base" };
+
+        const item = document.createElement("div");
+        item.className = "cycler-item";
+
+        const meta = document.createElement("div");
+        meta.className = "cycler-meta";
+        meta.innerHTML = `<span class="cycler-name">Animation Clip</span><span class="cycler-idx">${curIdx + 1} / ${anims.length}</span>`;
+        item.appendChild(meta);
+
+        const bar = document.createElement("div");
+        bar.className = "cycler-bar";
+
+        const prev = document.createElement("button");
+        prev.className = "cycle-btn";
+        prev.title = "Previous Animation";
+        prev.innerHTML = "&#8249;";
+
+        const valEl = document.createElement("div");
+        valEl.className = "cycle-val";
+        valEl.title = "Click to choose animation";
+        valEl.innerHTML = `<span class="cycle-val-text">${curAnim.name}</span><span class="cycle-chevron">&#9662;</span>`;
+
+        const next = document.createElement("button");
+        next.className = "cycle-btn";
+        next.title = "Next Animation";
+        next.innerHTML = "&#8250;";
+
+        const ddPanel = document.createElement("div");
+        ddPanel.className = "cycle-dropdown";
+
+        const searchInput = document.createElement("input");
+        searchInput.type = "text";
+        searchInput.className = "cycle-dd-search";
+        searchInput.placeholder = `Search animation (${anims.length})...`;
+        ddPanel.appendChild(searchInput);
+
+        const ddList = document.createElement("div");
+        ddList.className = "cycle-dd-list";
+        ddPanel.appendChild(ddList);
+
+        const selectAnim = async (idx) => {
+          const s = await callBridge("selectanimation", idx, idx > 0);
           if (s) { studio = s; updateHeaderStatus(s); renderBody(); }
         };
 
-        const cats = document.createElement("div");
-        cats.className = "cat-pills";
-        CATS.forEach((c) => {
-          const p = document.createElement("button");
-          p.className = "mini-pill" + (activeCat === c ? " active" : "");
-          p.textContent = c === "Locomotion" ? "Move" : c;
-          p.onclick = () => { activeCat = c; renderBody(); };
-          cats.appendChild(p);
-        });
-        clipSec.appendChild(cats);
-
-        const grid = document.createElement("div");
-        grid.className = "btn-grid cols-2";
-        ((studio && studio.animations) || [])
-          .filter((a) => activeCat === "All" || a.category === activeCat)
-          .forEach((a) => {
-            const b = document.createElement("button");
-            b.className = "m-btn" + (a.index === studio.animIndex ? " active" : "");
-            b.textContent = a.name;
-            b.onclick = async () => {
-              const s = await callBridge("selectanimation", a.index, a.index > 0);
-              if (s) { studio = s; updateHeaderStatus(s); renderBody(); }
+        const renderList = (qText) => {
+          const q = (qText || "").trim().toLowerCase();
+          ddList.innerHTML = "";
+          let shown = 0;
+          let selBtn = null;
+          anims.forEach((a, i) => {
+            if (q && a.name.toLowerCase().indexOf(q) === -1 && (a.category || "").toLowerCase().indexOf(q) === -1) return;
+            shown++;
+            const btn = document.createElement("button");
+            btn.type = "button";
+            const isSel = a.index === curIdx;
+            btn.className = "cycle-dd-opt" + (isSel ? " is-selected" : "");
+            btn.innerHTML = `<span class="cycle-dd-num">${i + 1}.</span><span class="cycle-dd-label">${a.name}</span><span class="cat-tag">${a.category || "Clip"}</span>`;
+            btn.onclick = async (ev) => {
+              ev.stopPropagation();
+              closeOpenDropdown();
+              await selectAnim(a.index);
             };
-            grid.appendChild(b);
+            ddList.appendChild(btn);
+            if (isSel) selBtn = btn;
           });
-        clipSec.appendChild(grid);
+          if (shown === 0) {
+            ddList.innerHTML = `<div class="cycle-dd-empty">No matching clips</div>`;
+          } else if (selBtn && !q) {
+            requestAnimationFrame(() => { try { selBtn.scrollIntoView({ block: "nearest" }); } catch (_) {} });
+          }
+        };
+
+        searchInput.oninput = () => renderList(searchInput.value);
+        searchInput.onclick = (ev) => ev.stopPropagation();
+
+        prev.onclick = async (ev) => {
+          ev.stopPropagation();
+          if (anims.length > 0) await selectAnim((curIdx - 1 + anims.length) % anims.length);
+        };
+        next.onclick = async (ev) => {
+          ev.stopPropagation();
+          if (anims.length > 0) await selectAnim((curIdx + 1) % anims.length);
+        };
+        valEl.onclick = (ev) => {
+          ev.stopPropagation();
+          const willOpen = !item.classList.contains("is-open");
+          closeOpenDropdown();
+          if (willOpen) {
+            searchInput.value = "";
+            renderList("");
+            item.classList.add("is-open");
+            ddPanel.classList.add("is-open");
+            document.body.appendChild(ddPanel);
+            openDropdownItem = item;
+            openDropdownPanel = ddPanel;
+            openDropdownAnchor = bar;
+            positionOpenDropdown();
+          }
+        };
+
+        bar.appendChild(prev);
+        bar.appendChild(valEl);
+        bar.appendChild(next);
+        item.appendChild(bar);
+        return item;
+      }
+
+      function renderAnimTab(container) {
+        // 1. Single Searchable Animation Dropdown
+        const clipSec = document.createElement("div");
+        clipSec.className = "section";
+        clipSec.innerHTML = `<div class="section-head"><span class="section-label">Animation</span></div>`;
+        clipSec.appendChild(createAnimDropdown());
         container.appendChild(clipSec);
 
-        // 2. Playback & Timeline Scrubber
+        // 2. Compact Playback & Timeline
         const playSec = document.createElement("div");
         playSec.className = "section";
         playSec.innerHTML = `<div class="section-head"><span class="section-label">Playback</span></div>`;
 
         const trans = document.createElement("div");
-        trans.className = "btn-grid cols-3";
-        [
-          { id: "play",  label: "▶ Play",  cls: "jade", fn: "playanimation" },
-          { id: "pause", label: "❚❚ Pause", cls: "",     fn: "pauseanimation" },
-          { id: "stop",  label: "■ Reset", cls: "",     fn: "stopanimation" }
-        ].forEach((t) => {
-          const b = document.createElement("button");
-          b.className = "m-btn " + t.cls;
-          b.textContent = t.label;
-          b.onclick = async () => {
-            const s = await callBridge(t.fn);
-            if (s) { studio = s; updateHeaderStatus(s); renderBody(); }
-          };
-          trans.appendChild(b);
-        });
+        trans.className = "btn-grid cols-2";
+
+        const playPauseBtn = document.createElement("button");
+        playPauseBtn.className = "m-btn " + (studio.animPlaying ? "active" : "jade");
+        playPauseBtn.textContent = studio.animPlaying ? "❚❚ Pause" : "▶ Play";
+        playPauseBtn.onclick = async () => {
+          const s = await callBridge(studio.animPlaying ? "pauseanimation" : "playanimation");
+          if (s) { studio = s; updateHeaderStatus(s); renderBody(); }
+        };
+
+        const aposeBtn = document.createElement("button");
+        aposeBtn.className = "m-btn";
+        aposeBtn.textContent = "■ A-Pose";
+        aposeBtn.onclick = async () => {
+          const s = await callBridge("resettoapose");
+          if (s) { studio = s; updateHeaderStatus(s); renderBody(); }
+        };
+
+        trans.appendChild(playPauseBtn);
+        trans.appendChild(aposeBtn);
         playSec.appendChild(trans);
 
         const dur = studio.animDuration || 0;
@@ -239,9 +457,9 @@
 
         const spdRow = document.createElement("div");
         spdRow.className = "speed-row";
-        spdRow.innerHTML = `<span style="font-size:10.5px;color:var(--text-muted)">Speed</span>`;
+        spdRow.innerHTML = `<span style="font-size:11px;color:var(--text-muted)">Speed</span>`;
         const spdBtns = document.createElement("div");
-        spdBtns.style.display = "flex"; spdBtns.style.gap = "4px";
+        spdBtns.style.display = "flex"; spdBtns.style.gap = "5px";
         SPEEDS.forEach((sp) => {
           const b = document.createElement("button");
           b.className = "mini-pill" + (Math.abs((studio.animSpeed || 1) - sp) < 0.05 ? " active" : "");
@@ -257,19 +475,27 @@
         playSec.appendChild(tlBox);
         container.appendChild(playSec);
 
-        // 3. Quick Angle Strip (Convenient right under playback)
+        // 3. Interactive 3D Human-in-ViewCube Camera Gizmo + Framing Controls
         const camSec = document.createElement("div");
         camSec.className = "section";
-        camSec.innerHTML = `<div class="section-head"><span class="section-label">Quick View</span></div>`;
-        const camGrid = document.createElement("div");
-        camGrid.className = "btn-grid cols-3";
+        camSec.innerHTML = `<div class="section-head"><span class="section-label">Camera View</span><button class="mini-pill" id="btnResetCam">Reset</button></div>`;
+        camSec.querySelector("#btnResetCam").onclick = async () => {
+          const s = await callBridge("setcamerapreset", "reset");
+          if (s) {
+            studio = s;
+            camPose = { yaw: 0, pitch: 0, panX: 0, panY: 0 };
+            if (viewCubeRedrawFn) viewCubeRedrawFn();
+          }
+        };
+
+        camSec.appendChild(createViewCubeWidget());
+
+        const zoomRow = document.createElement("div");
+        zoomRow.className = "btn-grid cols-2";
+        zoomRow.style.marginTop = "6px";
         [
-          { id: "front",  label: "Front" },
-          { id: "side_l", label: "Left 90°" },
-          { id: "side_r", label: "Right 90°" },
-          { id: "back",   label: "Back 180°" },
-          { id: "body",   label: "Full Body" },
-          { id: "head",   label: "Face" }
+          { id: "body", label: "Full Body" },
+          { id: "head", label: "Face Close-Up" }
         ].forEach((c) => {
           const b = document.createElement("button");
           b.className = "m-btn" + (studio.camPreset === c.id ? " active" : "");
@@ -278,10 +504,438 @@
             const s = await callBridge("setcamerapreset", c.id);
             if (s) { studio = s; renderBody(); }
           };
-          camGrid.appendChild(b);
+          zoomRow.appendChild(b);
         });
-        camSec.appendChild(camGrid);
+        camSec.appendChild(zoomRow);
         container.appendChild(camSec);
+      }
+
+      // ---- 3D HUMAN-BODY-INSIDE-CUBE INTERACTIVE CAMERA ORIENTATION GIZMO ----
+      function createViewCubeWidget() {
+        const card = document.createElement("div");
+        card.className = "viewcube-card";
+
+        const canvas = document.createElement("canvas");
+        canvas.className = "viewcube-canvas";
+        const W = 196, H = 184;
+        const dpr = Math.min(window.devicePixelRatio || 2, 2);
+        canvas.width = W * dpr;
+        canvas.height = H * dpr;
+        card.appendChild(canvas);
+
+        const metaBar = document.createElement("div");
+        metaBar.className = "viewcube-meta-bar";
+        const angleBadge = document.createElement("span");
+        angleBadge.className = "viewcube-angle-badge";
+        const panBtn = document.createElement("button");
+        panBtn.type = "button";
+        panBtn.className = "viewcube-pan-pill";
+        panBtn.textContent = "Center Pan";
+        panBtn.style.display = "none";
+        panBtn.onclick = async () => {
+          const s = await callBridge("resetcamerapan");
+          if (s) { studio = s; camPose.panX = 0; camPose.panY = 0; draw(); }
+        };
+        metaBar.appendChild(angleBadge);
+        metaBar.appendChild(panBtn);
+        card.appendChild(metaBar);
+
+        const hints = document.createElement("div");
+        hints.className = "viewcube-hints";
+        hints.innerHTML = `<b>RMB</b> Orbit · <b>MMB</b> Drag Pan · <b>Wheel</b> Zoom`;
+        card.appendChild(hints);
+
+        // Ultra-compact 6-face 1-click quick snap bar (works even when straight-on Front!)
+        const quickRow = document.createElement("div");
+        quickRow.style.cssText = "width:100%;display:grid;grid-template-columns:repeat(6,1fr);gap:3px;margin-top:6px;";
+        [
+          { id: "front",  lbl: "Frt", yaw: 0,    pitch: 0   },
+          { id: "side_l", lbl: "Lft", yaw: 90,   pitch: 0   },
+          { id: "side_r", lbl: "Rgt", yaw: -90,  pitch: 0   },
+          { id: "back",   lbl: "Bck", yaw: 180,  pitch: 0   },
+          { id: "top",    lbl: "Top", yaw: null, pitch: 58  },
+          { id: "bottom", lbl: "Bot", yaw: null, pitch: -30 }
+        ].forEach((q) => {
+          const qb = document.createElement("button");
+          qb.type = "button";
+          qb.className = "mini-pill";
+          qb.style.cssText = "padding:3px 0;font-size:10px;text-align:center;";
+          qb.textContent = q.lbl;
+          qb.onclick = async () => {
+            const ty = q.yaw !== null ? q.yaw : camPose.yaw;
+            camPose.yaw = ty;
+            camPose.pitch = q.pitch;
+            draw();
+            await callBridge("setcameraorbit", ty, q.pitch);
+          };
+          quickRow.appendChild(qb);
+        });
+        card.appendChild(quickRow);
+
+        const ctx = canvas.getContext("2d");
+        const S = 1.18; // half-size of outer glass cube (generous breathing room around mannequin)
+        const CUBE_VERTS = [
+          [-S, -S,  S], [ S, -S,  S], [ S,  S,  S], [-S,  S,  S], // 0..3 front (+Z)
+          [-S, -S, -S], [ S, -S, -S], [ S,  S, -S], [-S,  S, -S]  // 4..7 back  (-Z)
+        ];
+        const CUBE_FACES = [
+          { id: "front",  label: "FRONT",  verts: [0, 1, 2, 3], n: [ 0,  0,  1], yaw: 0,    pitch: 0   },
+          { id: "back",   label: "BACK",   verts: [5, 4, 7, 6], n: [ 0,  0, -1], yaw: 180,  pitch: 0   },
+          { id: "side_l", label: "LEFT",   verts: [1, 5, 6, 2], n: [ 1,  0,  0], yaw: 90,   pitch: 0   },
+          { id: "side_r", label: "RIGHT",  verts: [4, 0, 3, 7], n: [-1,  0,  0], yaw: -90,  pitch: 0   },
+          { id: "top",    label: "TOP",    verts: [3, 2, 6, 7], n: [ 0,  1,  0], yaw: null, pitch: 58  },
+          { id: "bottom", label: "BOTTOM", verts: [4, 5, 1, 0], n: [ 0, -1,  0], yaw: null, pitch: -30 }
+        ];
+        const CUBE_EDGES = [
+          [0,1],[1,2],[2,3],[3,0], [4,5],[5,6],[6,7],[7,4], [0,4],[1,5],[2,6],[3,7]
+        ];
+
+        // Volumetric 3D Human Mannequin inside the cube (A-Pose, facing +Z front, +Y up, +X mannequin left)
+        // Rendered as Z-sorted 3D shaded capsules & spheres so it looks solid from EVERY angle (Front, Side, Back, Top, Bottom)!
+        const MANNEQUIN_LIMBS = [
+          // Torso core
+          { type: "cap", a: [ 0.00,  0.46,  0.00], b: [ 0.00,  0.22,  0.01], r: 0.165, col: "#cfa96d" }, // upper chest
+          { type: "cap", a: [ 0.00,  0.22,  0.00], b: [ 0.00, -0.02,  0.00], r: 0.135, col: "#bf975b" }, // waist/abdomen
+          { type: "cap", a: [-0.07, -0.05,  0.00], b: [ 0.07, -0.05,  0.00], r: 0.135, col: "#b48c52" }, // pelvis
+          // Shoulders bar
+          { type: "cap", a: [-0.23,  0.47,  0.00], b: [ 0.23,  0.47,  0.00], r: 0.088, col: "#d5b076" },
+          // Neck
+          { type: "cap", a: [ 0.00,  0.54,  0.00], b: [ 0.00,  0.64,  0.00], r: 0.068, col: "#d2ae74" },
+          // Head sphere
+          { type: "sph", p: [ 0.00,  0.76,  0.01], r: 0.145, col: "#e6c78d" },
+          // Nose / face forward indicator (+Z) so facing direction is crystal clear from Top & Side!
+          { type: "sph", p: [ 0.00,  0.75,  0.155], r: 0.036, col: "#fff0cb" },
+          // Front chest gold lapel accent (+Z) so Front vs Back is instantly unmistakable
+          { type: "cap", a: [-0.06,  0.42,  0.145], b: [ 0.06,  0.42,  0.145], r: 0.028, col: "#f7dfa8" },
+          // Arms (A-Pose)
+          { type: "cap", a: [-0.24,  0.45,  0.00], b: [-0.36,  0.18,  0.00], r: 0.062, col: "#c7a065" }, // R upper arm
+          { type: "cap", a: [-0.36,  0.18,  0.00], b: [-0.46, -0.09,  0.04], r: 0.050, col: "#bc955b" }, // R forearm
+          { type: "sph", p: [-0.49, -0.14,  0.06], r: 0.046, col: "#dfb97e" },                           // R hand
+          { type: "cap", a: [ 0.24,  0.45,  0.00], b: [ 0.36,  0.18,  0.00], r: 0.062, col: "#c7a065" }, // L upper arm
+          { type: "cap", a: [ 0.36,  0.18,  0.00], b: [ 0.46, -0.09,  0.04], r: 0.050, col: "#bc955b" }, // L forearm
+          { type: "sph", p: [ 0.49, -0.14,  0.06], r: 0.046, col: "#dfb97e" },                           // L hand
+          // Legs
+          { type: "cap", a: [-0.11, -0.10,  0.00], b: [-0.13, -0.48,  0.01], r: 0.080, col: "#b89056" }, // R thigh
+          { type: "cap", a: [-0.13, -0.48,  0.01], b: [-0.14, -0.84, -0.02], r: 0.060, col: "#a9824b" }, // R shin
+          { type: "cap", a: [-0.14, -0.88, -0.02], b: [-0.14, -0.89,  0.10], r: 0.046, col: "#d5b076" }, // R foot (+Z toe!)
+          { type: "cap", a: [ 0.11, -0.10,  0.00], b: [ 0.13, -0.48,  0.01], r: 0.080, col: "#b89056" }, // L thigh
+          { type: "cap", a: [ 0.13, -0.48,  0.01], b: [ 0.14, -0.84, -0.02], r: 0.060, col: "#a9824b" }, // L shin
+          { type: "cap", a: [ 0.14, -0.88, -0.02], b: [ 0.14, -0.89,  0.10], r: 0.046, col: "#d5b076" }  // L foot (+Z toe!)
+        ];
+
+        let hoveredFaceId = null;
+        let isDragging = false;
+        let didDragMove = false;
+        let lastPtrX = 0, lastPtrY = 0;
+        let projectedFrontFaces = [];
+
+        function rotPt(p, yawDeg, pitchDeg) {
+          const yr = -yawDeg * Math.PI / 180;
+          const pr = pitchDeg * Math.PI / 180;
+          const cy = Math.cos(yr), sy = Math.sin(yr);
+          const cp = Math.cos(pr), sp = Math.sin(pr);
+          const x1 = p[0] * cy + p[2] * sy;
+          const z1 = -p[0] * sy + p[2] * cy;
+          const y2 = p[1] * cp - z1 * sp;
+          const z2 = p[1] * sp + z1 * cp;
+          return [x1, y2, z2];
+        }
+
+        function projPt(r) {
+          const camDist = 4.9;
+          const fov = 220;
+          const s = fov / (camDist - r[2]);
+          return { x: W * 0.5 + r[0] * s, y: H * 0.5 + 2 - r[1] * s, z: r[2], s };
+        }
+
+        function pointInQuad(px, py, pts) {
+          let inside = false;
+          for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+            const xi = pts[i].x, yi = pts[i].y;
+            const xj = pts[j].x, yj = pts[j].y;
+            const intersect = ((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / ((yj - yi) || 1e-6) + xi);
+            if (intersect) inside = !inside;
+          }
+          return inside;
+        }
+
+        function shadeHex(hex, factor) {
+          const n = parseInt(hex.slice(1), 16);
+          const r = Math.min(255, Math.max(0, Math.round(((n >> 16) & 255) * factor)));
+          const g = Math.min(255, Math.max(0, Math.round(((n >> 8) & 255) * factor)));
+          const b = Math.min(255, Math.max(0, Math.round((n & 255) * factor)));
+          return `rgb(${r},${g},${b})`;
+        }
+
+        function describeAngle(yaw, pitch) {
+          if (pitch > 36) return `TOP · ${Math.round(pitch)}°`;
+          if (pitch < -20) return `BOTTOM · ${Math.round(pitch)}°`;
+          let y = ((yaw + 180) % 360 + 360) % 360 - 180;
+          const ay = Math.abs(y);
+          let dir = "FRONT";
+          if (ay < 22) dir = "FRONT";
+          else if (ay > 158) dir = "BACK";
+          else if (y > 68 && y < 112) dir = "LEFT";
+          else if (y < -68 && y > -112) dir = "RIGHT";
+          else if (y >= 22 && y <= 68) dir = "FRONT-L";
+          else if (y <= -22 && y >= -68) dir = "FRONT-R";
+          else if (y >= 112) dir = "BACK-L";
+          else dir = "BACK-R";
+          return `${dir} · ${Math.round(y)}°`;
+        }
+
+        function draw() {
+          ctx.save();
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, W, H);
+
+          const yaw = camPose.yaw || 0;
+          const pitch = camPose.pitch || 0;
+
+          // Subtle studio floor shadow ring under cube
+          const rv = CUBE_VERTS.map((v) => rotPt(v, yaw, pitch));
+          const pv = rv.map(projPt);
+
+          const facesEval = CUBE_FACES.map((f) => {
+            const rn = rotPt(f.n, yaw, pitch);
+            const qPts = f.verts.map((vi) => pv[vi]);
+            const avgZ = f.verts.reduce((acc, vi) => acc + rv[vi][2], 0) / 4;
+            const center = {
+              x: qPts.reduce((a, p) => a + p.x, 0) / 4,
+              y: qPts.reduce((a, p) => a + p.y, 0) / 4
+            };
+            return { ...f, nz: rn[2], avgZ, qPts, center };
+          });
+
+          const backFaces = facesEval.filter((f) => f.nz <= 0).sort((a, b) => a.avgZ - b.avgZ);
+          const frontFaces = facesEval.filter((f) => f.nz > 0).sort((a, b) => a.avgZ - b.avgZ);
+          projectedFrontFaces = frontFaces;
+
+          // 1. Draw back interior glass walls of cube
+          backFaces.forEach((f) => {
+            ctx.beginPath();
+            ctx.moveTo(f.qPts[0].x, f.qPts[0].y);
+            for (let i = 1; i < 4; i++) ctx.lineTo(f.qPts[i].x, f.qPts[i].y);
+            ctx.closePath();
+            ctx.fillStyle = f.id === "bottom" ? "rgba(201, 166, 107, 0.08)" : "rgba(18, 22, 30, 0.42)";
+            ctx.fill();
+            ctx.strokeStyle = "rgba(201, 166, 107, 0.16)";
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          });
+
+          // Subtle floor crosshair inside cube bottom (y = -0.94) showing character front (+Z) arrow!
+          const f0 = projPt(rotPt([0, -0.94, 0], yaw, pitch));
+          const fFwd = projPt(rotPt([0, -0.94, 0.68], yaw, pitch));
+          const fL = projPt(rotPt([0.45, -0.94, 0], yaw, pitch));
+          const fR = projPt(rotPt([-0.45, -0.94, 0], yaw, pitch));
+          ctx.beginPath();
+          ctx.moveTo(fL.x, fL.y); ctx.lineTo(fR.x, fR.y);
+          ctx.strokeStyle = "rgba(201, 166, 107, 0.22)";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(f0.x, f0.y); ctx.lineTo(fFwd.x, fFwd.y);
+          ctx.strokeStyle = "rgba(235, 198, 128, 0.65)";
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+
+          // 2. Draw Z-sorted 3D Volumetric Human Mannequin inside the cube
+          const drawItems = MANNEQUIN_LIMBS.map((item) => {
+            if (item.type === "sph") {
+              const rp = rotPt(item.p, yaw, pitch);
+              const pp = projPt(rp);
+              return { type: "sph", z: rp[2], pp, r: item.r * pp.s, col: item.col };
+            } else {
+              const ra = rotPt(item.a, yaw, pitch);
+              const rb = rotPt(item.b, yaw, pitch);
+              const pa = projPt(ra);
+              const pb = projPt(rb);
+              const z = (ra[2] + rb[2]) * 0.5;
+              const r = item.r * ((pa.s + pb.s) * 0.5);
+              return { type: "cap", z, pa, pb, r, col: item.col };
+            }
+          }).sort((a, b) => a.z - b.z);
+
+          drawItems.forEach((it) => {
+            const depthShade = 0.72 + Math.max(0, Math.min(1, (it.z + 0.8) / 1.6)) * 0.42;
+            if (it.type === "cap") {
+              // Dark rim outline for crisp silhouette
+              ctx.beginPath();
+              ctx.moveTo(it.pa.x, it.pa.y);
+              ctx.lineTo(it.pb.x, it.pb.y);
+              ctx.lineCap = "round";
+              ctx.lineWidth = it.r * 2 + 1.6;
+              ctx.strokeStyle = "rgba(18, 14, 10, 0.55)";
+              ctx.stroke();
+
+              // Lit metallic-gold mannequin capsule
+              ctx.beginPath();
+              ctx.moveTo(it.pa.x, it.pa.y);
+              ctx.lineTo(it.pb.x, it.pb.y);
+              ctx.lineWidth = it.r * 2;
+              ctx.strokeStyle = shadeHex(it.col, depthShade);
+              ctx.stroke();
+
+              // Subtle studio specular highlight spine
+              ctx.beginPath();
+              ctx.moveTo(it.pa.x - it.r * 0.25, it.pa.y - it.r * 0.25);
+              ctx.lineTo(it.pb.x - it.r * 0.25, it.pb.y - it.r * 0.25);
+              ctx.lineWidth = Math.max(1, it.r * 0.52);
+              ctx.strokeStyle = "rgba(255, 245, 218, 0.28)";
+              ctx.stroke();
+            } else {
+              const grad = ctx.createRadialGradient(
+                it.pp.x - it.r * 0.32, it.pp.y - it.r * 0.35, it.r * 0.12,
+                it.pp.x, it.pp.y, it.r
+              );
+              grad.addColorStop(0, shadeHex(it.col, depthShade * 1.18));
+              grad.addColorStop(0.7, shadeHex(it.col, depthShade * 0.92));
+              grad.addColorStop(1, shadeHex(it.col, depthShade * 0.55));
+              ctx.beginPath();
+              ctx.arc(it.pp.x, it.pp.y, Math.max(1.5, it.r), 0, Math.PI * 2);
+              ctx.fillStyle = grad;
+              ctx.fill();
+              ctx.strokeStyle = "rgba(18, 14, 10, 0.50)";
+              ctx.lineWidth = 0.8;
+              ctx.stroke();
+            }
+          });
+
+          // 3. Draw front translucent glass faces + crisp golden wireframe + face labels
+          frontFaces.forEach((f) => {
+            const isHov = hoveredFaceId === f.id && !isDragging;
+            ctx.beginPath();
+            ctx.moveTo(f.qPts[0].x, f.qPts[0].y);
+            for (let i = 1; i < 4; i++) ctx.lineTo(f.qPts[i].x, f.qPts[i].y);
+            ctx.closePath();
+            ctx.fillStyle = isHov
+              ? "rgba(229, 200, 142, 0.22)"
+              : `rgba(201, 166, 107, ${(0.03 + f.nz * 0.045).toFixed(3)})`;
+            ctx.fill();
+            ctx.strokeStyle = isHov ? "rgba(245, 218, 160, 0.92)" : "rgba(201, 166, 107, 0.44)";
+            ctx.lineWidth = isHov ? 1.6 : 1.05;
+            ctx.stroke();
+
+            // Draw clean label tucked near the outer rim of each visible face so it never obscures the 3D human!
+            if (f.nz > 0.24) {
+              const alpha = Math.min(1, (f.nz - 0.22) / 0.45);
+              ctx.font = `700 ${isHov ? 10.0 : 9.0}px "Segoe UI", sans-serif`;
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              const topMidX = (f.qPts[2].x + f.qPts[3].x) * 0.5;
+              const topMidY = (f.qPts[2].y + f.qPts[3].y) * 0.5;
+              const lx = f.center.x * 0.24 + topMidX * 0.76;
+              const ly = f.center.y * 0.24 + topMidY * 0.76;
+              ctx.fillStyle = "rgba(10, 12, 16, 0.78)";
+              ctx.fillText(f.label, lx + 0.8, ly + 0.8);
+              ctx.fillStyle = isHov
+                ? `rgba(255, 240, 200, ${alpha.toFixed(2)})`
+                : `rgba(229, 200, 142, ${(alpha * 0.90).toFixed(2)})`;
+              ctx.fillText(f.label, lx, ly);
+            }
+          });
+
+          // Crisp highlight on outer silhouette edges
+          CUBE_EDGES.forEach(([a, b]) => {
+            if (rv[a][2] > -0.1 || rv[b][2] > -0.1) {
+              ctx.beginPath();
+              ctx.moveTo(pv[a].x, pv[a].y);
+              ctx.lineTo(pv[b].x, pv[b].y);
+              ctx.strokeStyle = "rgba(229, 200, 142, 0.30)";
+              ctx.lineWidth = 0.9;
+              ctx.stroke();
+            }
+          });
+
+          ctx.restore();
+
+          angleBadge.textContent = describeAngle(yaw, pitch);
+          const isPanned = Math.hypot(camPose.panX || 0, camPose.panY || 0) > 2.5;
+          panBtn.style.display = isPanned ? "inline-flex" : "none";
+        }
+
+        function hitFace(clientX, clientY) {
+          const r = canvas.getBoundingClientRect();
+          const px = (clientX - r.left) * (W / (r.width || W));
+          const py = (clientY - r.top) * (H / (r.height || H));
+          for (let i = projectedFrontFaces.length - 1; i >= 0; i--) {
+            if (pointInQuad(px, py, projectedFrontFaces[i].qPts)) {
+              return projectedFrontFaces[i];
+            }
+          }
+          return null;
+        }
+
+        canvas.onpointerdown = (ev) => {
+          if (ev.button !== 0) return;
+          isDragging = true;
+          didDragMove = false;
+          lastPtrX = ev.clientX;
+          lastPtrY = ev.clientY;
+          canvas.setPointerCapture(ev.pointerId);
+          canvas.classList.add("is-dragging");
+        };
+
+        canvas.onpointermove = (ev) => {
+          if (isDragging) {
+            const dx = ev.clientX - lastPtrX;
+            const dy = ev.clientY - lastPtrY;
+            if (Math.hypot(dx, dy) > 1.5) didDragMove = true;
+            lastPtrX = ev.clientX;
+            lastPtrY = ev.clientY;
+            const dYaw = -dx * 0.85;
+            const dPitch = dy * 0.65;
+            camPose.yaw = ((camPose.yaw + dYaw + 180) % 360 + 360) % 360 - 180;
+            camPose.pitch = Math.max(-38, Math.min(70, camPose.pitch + dPitch));
+            draw();
+            callBridge("orbitcameradelta", dYaw, dPitch);
+          } else {
+            const f = hitFace(ev.clientX, ev.clientY);
+            const nextId = f ? f.id : null;
+            if (nextId !== hoveredFaceId) {
+              hoveredFaceId = nextId;
+              canvas.classList.toggle("is-hover-face", !!hoveredFaceId);
+              draw();
+            }
+          }
+        };
+
+        canvas.onpointerup = async (ev) => {
+          if (!isDragging) return;
+          isDragging = false;
+          canvas.classList.remove("is-dragging");
+          try { canvas.releasePointerCapture(ev.pointerId); } catch (_) {}
+          if (!didDragMove) {
+            const f = hitFace(ev.clientX, ev.clientY);
+            if (f) {
+              const targetYaw = f.yaw !== null ? f.yaw : camPose.yaw;
+              const targetPitch = f.pitch;
+              camPose.yaw = targetYaw;
+              camPose.pitch = targetPitch;
+              draw();
+              await callBridge("setcameraorbit", targetYaw, targetPitch);
+            }
+          }
+        };
+
+        canvas.onpointerleave = () => {
+          if (!isDragging && hoveredFaceId !== null) {
+            hoveredFaceId = null;
+            canvas.classList.remove("is-hover-face");
+            draw();
+          }
+        };
+
+        canvas.ondblclick = async () => {
+          camPose = { yaw: 0, pitch: 0, panX: 0, panY: 0 };
+          draw();
+          await callBridge("setcamerapreset", "reset");
+        };
+
+        viewCubeRedrawFn = draw;
+        draw();
+        return card;
       }
 
       function createToggleRow(title, desc, isOn, onClick) {
@@ -300,7 +954,7 @@
       function renderPhysicsTab(container) {
         const physSec = document.createElement("div");
         physSec.className = "section";
-        physSec.innerHTML = `<div class="section-head"><span class="section-label">Chaos Cloth &amp; Collision</span></div>`;
+        physSec.innerHTML = `<div class="section-head"><span class="section-label">Cloth &amp; Hair Physics</span></div>`;
 
         physSec.appendChild(createToggleRow(
           "Cloth Simulation", "Real-time Chaos Cloth solver", !!studio.clothEnabled,
@@ -315,52 +969,16 @@
           async () => { const s = await callBridge("setbackstopenabled", !studio.backstopEnabled); if (s) { studio = s; renderBody(); } }
         ));
         physSec.appendChild(createToggleRow(
-          "Debug Capsules", "Render 3D collision wireframe", !!studio.drawCapsules,
+          "Debug Capsules", "Show 3D collision wireframe", !!studio.drawCapsules,
           async () => { const s = await callBridge("setdrawcapsules", !studio.drawCapsules); if (s) { studio = s; renderBody(); } }
         ));
         container.appendChild(physSec);
-
-        // Camera & Framing
-        const camSec = document.createElement("div");
-        camSec.className = "section";
-        camSec.innerHTML = `<div class="section-head"><span class="section-label">Camera &amp; Turn Angle</span></div>`;
-        const camGrid = document.createElement("div");
-        camGrid.className = "btn-grid cols-2";
-        [
-          { id: "front",  label: "Front (0°)" },
-          { id: "back",   label: "Back (180°)" },
-          { id: "side_l", label: "Left Side (90°)" },
-          { id: "side_r", label: "Right Side (-90°)" },
-          { id: "body",   label: "Full Body Frame" },
-          { id: "head",   label: "Head Close-Up" }
-        ].forEach((c) => {
-          const b = document.createElement("button");
-          b.className = "m-btn" + (studio.camPreset === c.id ? " active" : "");
-          b.textContent = c.label;
-          b.onclick = async () => {
-            const s = await callBridge("setcamerapreset", c.id);
-            if (s) { studio = s; renderBody(); }
-          };
-          camGrid.appendChild(b);
-        });
-        camSec.appendChild(camGrid);
-
-        const resetCam = document.createElement("button");
-        resetCam.className = "m-btn";
-        resetCam.textContent = "Reset View & Angle";
-        resetCam.onclick = async () => {
-          const s = await callBridge("setcamerapreset", "reset");
-          if (s) { studio = s; renderBody(); }
-        };
-        camSec.appendChild(resetCam);
-        container.appendChild(camSec);
       }
 
       function renderQaDevTab(container) {
-        // 1. Live 3D Geometric QA Auditor
         const qaSec = document.createElement("div");
         qaSec.className = "section";
-        qaSec.innerHTML = `<div class="section-head"><span class="section-label">3D Geometric Audit</span></div>`;
+        qaSec.innerHTML = `<div class="section-head"><span class="section-label">3D Audit</span></div>`;
 
         const btns = document.createElement("div");
         btns.className = "btn-grid cols-2";
@@ -369,7 +987,7 @@
         runBtn.textContent = "Run 3D Scan";
         const clrBtn = document.createElement("button");
         clrBtn.className = "m-btn";
-        clrBtn.textContent = "Clear Markers";
+        clrBtn.textContent = "Clear";
         btns.appendChild(runBtn);
         btns.appendChild(clrBtn);
         qaSec.appendChild(btns);
@@ -381,7 +999,7 @@
 
         function paintAudit(r) {
           if (!r) {
-            badges.innerHTML = `<span class="pill-badge">Not scanned yet</span>`;
+            badges.innerHTML = `<span class="pill-badge">Not scanned</span>`;
             list.innerHTML = "";
             return;
           }
@@ -398,7 +1016,7 @@
           });
           if (r.stretchEdges > 0) items.push(`<div class="audit-item">Stretch: ${r.stretchEdges} edges (${r.maxStretch.toFixed(2)}x)</div>`);
           if (r.staticSpikes > 0) items.push(`<div class="audit-item">Static Spikes: ${r.staticSpikes}</div>`);
-          if (!items.length) items.push(`<div class="audit-item ok">All 3D geometric checks passed!</div>`);
+          if (!items.length) items.push(`<div class="audit-item ok">All 3D checks passed!</div>`);
           list.innerHTML = items.join("");
         }
 
@@ -414,16 +1032,15 @@
         qaSec.appendChild(list);
         container.appendChild(qaSec);
 
-        // 2. Technical / Pipeline Overrides (moved cleanly out of player tabs!)
         const devSec = document.createElement("div");
         devSec.className = "section";
-        devSec.innerHTML = `<div class="section-head"><span class="section-label">Pipeline Overrides</span></div>`;
+        devSec.innerHTML = `<div class="section-head"><span class="section-label">Overrides</span></div>`;
 
         const reshapeP = fullState && fullState.params ? fullState.params["ClothingReshape"] : null;
         if (reshapeP) {
           const isOn = reshapeP.value === "On";
           devSec.appendChild(createToggleRow(
-            "Clothing Reshape Fit", "Mutable body-to-garment cage fit", isOn,
+            "Clothing Reshape", "Mutable body-to-garment cage fit", isOn,
             async () => {
               const target = isOn ? "Off" : "On";
               const res = await callBridge("setenumparam", "ClothingReshape", target);
@@ -436,7 +1053,7 @@
         if (modP) {
           const isOn = (modP.value || 0) >= 0.5;
           devSec.appendChild(createToggleRow(
-            "Modesty Shorts Shader", "Painted underwear layer on base skin", isOn,
+            "Modesty Shorts", "Base underwear shader layer", isOn,
             async () => {
               const target = isOn ? 0.0 : 1.0;
               const res = await callBridge("setfloatparam", "UseModestyShorts", target);
@@ -447,7 +1064,7 @@
 
         const resetAllBtn = document.createElement("button");
         resetAllBtn.className = "m-btn";
-        resetAllBtn.textContent = "Reset All Character Parameters";
+        resetAllBtn.textContent = "Reset Character";
         resetAllBtn.onclick = async () => {
           const full = await callBridge("resetallparams");
           if (full && full.ready) fullState = full;
@@ -458,6 +1075,7 @@
       }
 
       function renderBody() {
+        closeOpenDropdown();
         const body = document.getElementById("studioBody");
         body.innerHTML = "";
         if (!studio) return;
@@ -466,7 +1084,6 @@
         else renderQaDevTab(body);
       }
 
-      // Studio Tab Switching
       document.querySelectorAll("#studioNav .nav-tab").forEach((btn) => {
         btn.onclick = async () => {
           activeTab = btn.dataset.tab;
@@ -479,6 +1096,7 @@
       });
 
       function setCollapsed(isCol, notifyCpp) {
+        if (isCol) closeOpenDropdown();
         document.body.classList.toggle("is-collapsed", isCol);
         if (notifyCpp) callBridge("setrightpanelcollapsed", isCol);
       }
@@ -487,6 +1105,13 @@
       document.getElementById("collapsedDock").onclick    = () => setCollapsed(false, true);
       document.getElementById("btnReload").onclick        = () => callBridge("reloadwebui");
       window.onMurimCollapseSync = (_, rightCol) => setCollapsed(!!rightCol, false);
+      window.onMurimCameraPose = (yaw, pitch, panX, panY) => {
+        camPose.yaw = Number(yaw) || 0;
+        camPose.pitch = Number(pitch) || 0;
+        camPose.panX = Number(panX) || 0;
+        camPose.panY = Number(panY) || 0;
+        if (viewCubeRedrawFn) viewCubeRedrawFn();
+      };
 
       setInterval(async () => {
         if (!studio || !studio.animPlaying || isScrubbing || activeTab !== "anim") return;
@@ -507,6 +1132,12 @@
           const s = await callBridge("getstudiostatusjson");
           if (s && s.animations) {
             studio = s;
+            camPose = {
+              yaw: Number(s.camYaw) || 0,
+              pitch: Number(s.camPitch) || 0,
+              panX: Number(s.camPanX) || 0,
+              panY: Number(s.camPanY) || 0
+            };
             updateHeaderStatus(s);
             renderBody();
             return;

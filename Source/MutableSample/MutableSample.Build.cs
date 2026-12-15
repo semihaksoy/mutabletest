@@ -26,7 +26,8 @@ public class MutableSample : ModuleRules
 			"WebBrowser",
 			"WebBrowserWidget",
 			"Json",
-			"JsonUtilities"
+			"JsonUtilities",
+			"KawaiiPhysics"
 		});
 
 		if (Target.bBuildEditor)
@@ -39,7 +40,12 @@ public class MutableSample : ModuleRules
 				"LevelEditor",
 				"ImageWrapper",
 				"ClothingSystemEditorInterface",
-				"ClothingSystemEditor"
+				"ClothingSystemEditor",
+				"KawaiiPhysicsEd",
+				"AnimGraph",
+				"AnimGraphRuntime",
+				"BlueprintGraph",
+				"KismetCompiler"
 			});
 		}
 

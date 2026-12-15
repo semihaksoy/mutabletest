@@ -48,7 +48,7 @@
     <!-- Footer -->
     <div class="panel-footer">
       <button class="m-btn primary" id="btnConfirm">Confirm &amp; Preview</button>
-      <div class="cam-hint">RMB Drag: Orbit &nbsp;·&nbsp; Wheel: Zoom &nbsp;·&nbsp; Double-Click Slider: Reset</div>
+      <div class="cam-hint">RMB: Orbit &nbsp;·&nbsp; MMB: Drag Pan &nbsp;·&nbsp; Wheel: Zoom</div>
     </div>
   </div>
 
@@ -81,6 +81,8 @@
         "Melanin": "Melanin",
         "AgeWeight": "Age",
         "AgeNormalStrength": "Wrinkle Depth",
+        "FaceSkinIndex": "Face Identity",
+        "FaceSkinMix": "Face Blend",
         "SkinRoughness": "Skin Matte",
         "ScarIntensity": "Scars",
         "StubbleIntensity": "Stubble",
@@ -88,6 +90,20 @@
         "PupilScale": "Pupil Scale",
         "LimbalRing": "Limbal Ring",
         "ScleraWear": "Eye Wear",
+        "ScleraVeins": "Eye Veins",
+        "IrisStyle": "Iris Pattern",
+        "BodyTattooStyle": "Body Tattoo",
+        "BodyTattooOpacity": "Body Ink Opacity",
+        "FaceTattooStyle": "Face Marking",
+        "FaceTattooOpacity": "Face Ink Opacity",
+        "BodyHairStyle": "Body Hair Style",
+        "BodyHairIntensity": "Body Hair",
+        "FrecklesStyle": "Freckles Style",
+        "FrecklesIntensity": "Freckles",
+        "LipstickIntensity": "Lipstick",
+        "BlushIntensity": "Blush",
+        "EyeshadowIntensity": "Eyeshadow",
+        "EyelinerIntensity": "Eyeliner",
         "SaltPepper_Mix": "Salt & Pepper",
         "Face_Fat": "Face Fullness",
         "Face_Gaunt": "Gaunt / Hollow",
@@ -120,15 +136,20 @@
         "SaltPepper_Tint_RGB": ["#5c5f66", "#878b94", "#b8bcc4", "#e3e6ed"],
         "SkinTintRGB":         ["#fff5eb", "#f7e0cb", "#e6c3a3", "#cfa07a", "#ad7b55", "#7a5236"],
         "IrisColor":           ["#3d2415", "#694524", "#2c4c63", "#3d6647", "#6f7780", "#8c2b27", "#b5913d"],
-        "ScleraColor":         ["#f2ede8", "#ede2d5", "#e8d8d8", "#d6ccc2"]
+        "ScleraColor":         ["#f2ede8", "#ede2d5", "#e8d8d8", "#d6ccc2"],
+        "TattooInkColor":      ["#2e3d47", "#1a1c20", "#8c1f24", "#c49a38", "#225c4b"],
+        "LipstickColor":       ["#ad434e", "#8f1d28", "#c46868", "#7a303a", "#d4857a"],
+        "BlushColor":          ["#d66b6b", "#c95868", "#db8a74", "#b54c54"],
+        "EyeshadowColor":      ["#5e3d44", "#4a3c35", "#3d4c54", "#6e4638", "#2d2834"],
+        "EyelinerColor":       ["#1a1a1f", "#3b2720", "#222b38", "#541c24"]
       };
 
       const PHYSIQUE_PRESETS = [
-        { label: "Base",   fat:  0.00, muscle: 0.00 },
-        { label: "Lean",   fat: -1.00, muscle: 0.00 },
-        { label: "Heroic", fat:  0.00, muscle: 1.00 },
-        { label: "Heavy",  fat:  1.00, muscle: 0.00 },
-        { label: "Bulky",  fat:  1.00, muscle: 1.00 }
+        { label: "Base",   fat: 0.50, muscle: 0.00 },
+        { label: "Lean",   fat: 0.00, muscle: 0.00 },
+        { label: "Heroic", fat: 0.50, muscle: 1.00 },
+        { label: "Heavy",  fat: 1.00, muscle: 0.00 },
+        { label: "Bulky",  fat: 1.00, muscle: 1.00 }
       ];
 
       const FACE_ARCHETYPES = [
@@ -168,10 +189,101 @@
       let exprIntensity = 0.75;
       let savedHeadOption = null;
       let morphDrawerOpen = false;
+      let dyeDrawerOpen = false;
       let advFaceDrawerOpen = false;
       let advExprDrawerOpen = false;
+      let activeLoadoutId = "full";
+      let activeDyeLabel = "Default";
+      let activePhysiqueLabel = "Base";
       let advFaceSearch = "";
+      let openDropdownItem = null;
+      let openDropdownPanel = null;
+      let openDropdownAnchor = null;
       const sliderTimers = {};
+
+      const KAWAII_PHYSICS_TOKENS = [
+        "L_StraightBangs", "L_MessyClumps", "L_Straight",
+        "M_BobCurly", "M_BobMessy", "M_Layered", "M_SideSweptFringe",
+        "S_LowPonytail", "M_BobStraight", "M_BobBangs", "M_BobSlick",
+        "M_TwistedBraids", "S_Updo", "S_UpdoBuns", "HighPonytail_01",
+        "Beard_EPIC_L_Messy", "Beard_EPIC_Goatee_L_Scraggly",
+        "Beard_EPIC_L_Full", "Beard_EPIC_M_Pointed", "Beard_EPIC_M_Curly"
+      ];
+
+      function hasKawaiiPhysics(opt) {
+        if (!opt) return false;
+        return KAWAII_PHYSICS_TOKENS.some((tok) => opt.indexOf(tok) !== -1);
+      }
+
+      function positionOpenDropdown() {
+        if (!openDropdownPanel || !openDropdownAnchor) return;
+        const rect = openDropdownAnchor.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) {
+          closeOpenDropdown();
+          return;
+        }
+        const vh = window.innerHeight || 900;
+        const pad = 10;
+        const gap = 4;
+        const spaceBelow = vh - rect.bottom - pad;
+        const spaceAbove = rect.top - pad;
+        const hasSearch = !!openDropdownPanel.querySelector(".cycle-dd-search");
+        const searchReserve = hasSearch ? 34 : 6;
+        const listEl = openDropdownPanel.querySelector(".cycle-dd-list");
+
+        openDropdownPanel.style.left = `${Math.round(rect.left)}px`;
+        openDropdownPanel.style.width = `${Math.round(rect.width)}px`;
+
+        if (spaceBelow >= 170 || spaceBelow >= spaceAbove) {
+          openDropdownPanel.style.top = `${Math.round(rect.bottom + gap)}px`;
+          openDropdownPanel.style.bottom = "auto";
+          if (listEl) {
+            listEl.style.maxHeight = `${Math.max(110, Math.min(250, Math.floor(spaceBelow - searchReserve - gap)))}px`;
+          }
+        } else {
+          openDropdownPanel.style.top = "auto";
+          openDropdownPanel.style.bottom = `${Math.round(vh - rect.top + gap)}px`;
+          if (listEl) {
+            listEl.style.maxHeight = `${Math.max(110, Math.min(250, Math.floor(spaceAbove - searchReserve - gap)))}px`;
+          }
+        }
+      }
+
+      function closeOpenDropdown() {
+        if (openDropdownItem) {
+          openDropdownItem.classList.remove("is-open");
+          openDropdownItem = null;
+        }
+        if (openDropdownPanel) {
+          openDropdownPanel.classList.remove("is-open");
+          if (openDropdownPanel.parentNode) {
+            openDropdownPanel.parentNode.removeChild(openDropdownPanel);
+          }
+          openDropdownPanel = null;
+        }
+        openDropdownAnchor = null;
+      }
+
+      document.addEventListener("click", (ev) => {
+        if (!openDropdownItem) return;
+        const inItem = openDropdownItem.contains(ev.target);
+        const inPanel = openDropdownPanel && openDropdownPanel.contains(ev.target);
+        if (!inItem && !inPanel) {
+          closeOpenDropdown();
+        }
+      });
+
+      document.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape") closeOpenDropdown();
+      });
+
+      document.getElementById("contentBody").addEventListener("scroll", () => {
+        if (openDropdownPanel) closeOpenDropdown();
+      });
+
+      window.addEventListener("resize", () => {
+        if (openDropdownPanel) positionOpenDropdown();
+      });
 
       function getBridge() {
         return window.ue && window.ue.murim ? window.ue.murim : null;
@@ -197,6 +309,11 @@
       function formatOptionName(opt) {
         if (!opt || opt === "None") return "None";
         return opt
+          .replace(/^Hair_EPIC_/i, "Epic: ")
+          .replace(/^Beard_EPIC_/i, "Epic: ")
+          .replace(/^Mustache_EPIC_/i, "Epic: ")
+          .replace(/^Eyebrows_EPIC_/i, "Epic: ")
+          .replace(/^Hair_Murim_HighPonytail_/i, "Murim: High Ponytail ")
           .replace(/^Hair_MURIM_/i, "Murim Style ")
           .replace(/^Beard_MURIM_WARRIOR_/i, "Warrior Beard ")
           .replace(/^Beard_MURIM_/i, "Murim Beard ")
@@ -280,14 +397,14 @@
         return strip;
       }
 
-      // Single-row clean infinite wrap-around selector (NO duplicate pills!)
+      // Single-row infinite wrap-around selector WITH clickable center dropdown list!
       function createCyclerRow(param, labelText) {
         const item = document.createElement("div");
         item.className = "cycler-item";
         const opts = param.options || [];
         const count = opts.length;
-        const idx = typeof param.selectedIndex === "number" ? param.selectedIndex : 0;
-        const curVal = opts[idx] || param.value || "None";
+        let curIdx = typeof param.selectedIndex === "number" ? param.selectedIndex : 0;
+        let curVal = opts[curIdx] || param.value || "None";
 
         const meta = document.createElement("div");
         meta.className = "cycler-meta";
@@ -296,7 +413,7 @@
         nameEl.textContent = labelText || param.friendly || param.name;
         const idxEl = document.createElement("span");
         idxEl.className = "cycler-idx";
-        idxEl.textContent = `${idx + 1} / ${count}`;
+        idxEl.textContent = `${curIdx + 1} / ${count}`;
         meta.appendChild(nameEl);
         meta.appendChild(idxEl);
 
@@ -310,26 +427,142 @@
 
         const valEl = document.createElement("div");
         valEl.className = "cycle-val" + (curVal === "None" ? " is-none" : "");
-        valEl.title = "Click to cycle next";
-        valEl.textContent = formatOptionName(curVal);
+        valEl.title = "Click to open dropdown list";
+
+        const valText = document.createElement("span");
+        valText.className = "cycle-val-text";
+        valText.textContent = formatOptionName(curVal);
+
+        const chev = document.createElement("span");
+        chev.className = "cycle-chevron";
+        chev.innerHTML = "&#9662;";
+
+        valEl.appendChild(valText);
+        valEl.appendChild(chev);
 
         const next = document.createElement("button");
         next.className = "cycle-btn";
         next.title = "Next (loops infinitely)";
         next.innerHTML = "&#8250;";
 
+        // Dropdown panel below bar
+        const ddPanel = document.createElement("div");
+        ddPanel.className = "cycle-dropdown";
+
+        let searchInput = null;
+        if (count > 8) {
+          searchInput = document.createElement("input");
+          searchInput.type = "text";
+          searchInput.className = "cycle-dd-search";
+          searchInput.placeholder = `Search ${labelText || param.name} (${count})...`;
+          ddPanel.appendChild(searchInput);
+        }
+
+        const ddList = document.createElement("div");
+        ddList.className = "cycle-dd-list";
+        ddPanel.appendChild(ddList);
+
         const applyRes = (res) => {
           if (!res || !res.ok) return;
+          curIdx = res.index;
+          curVal = res.option;
           param.selectedIndex = res.index;
           param.value = res.option;
           idxEl.textContent = `${res.index + 1} / ${res.count}`;
-          valEl.textContent = formatOptionName(res.option);
+          valText.textContent = formatOptionName(res.option);
           valEl.className = "cycle-val" + (res.option === "None" ? " is-none" : "");
+          if (item.classList.contains("is-open")) {
+            renderDropdownOptions(searchInput ? searchInput.value : "");
+          }
         };
 
-        prev.onclick  = async () => applyRes(await callBridge("cycleenumparam", param.name, -1));
-        next.onclick  = async () => applyRes(await callBridge("cycleenumparam", param.name, +1));
-        valEl.onclick = async () => applyRes(await callBridge("cycleenumparam", param.name, +1));
+        const renderDropdownOptions = (filterText) => {
+          const q = (filterText || "").trim().toLowerCase();
+          ddList.innerHTML = "";
+          let shown = 0;
+          let selectedBtn = null;
+
+          opts.forEach((opt, i) => {
+            const label = formatOptionName(opt);
+            if (q && label.toLowerCase().indexOf(q) === -1 && opt.toLowerCase().indexOf(q) === -1) {
+              return;
+            }
+            shown++;
+            const btn = document.createElement("button");
+            btn.type = "button";
+            const isSel = (opt === curVal);
+            btn.className = "cycle-dd-opt" + (isSel ? " is-selected" : "");
+
+            const numSpan = document.createElement("span");
+            numSpan.className = "cycle-dd-num";
+            numSpan.textContent = `${i + 1}.`;
+
+            const lblSpan = document.createElement("span");
+            lblSpan.className = "cycle-dd-label";
+            lblSpan.textContent = label;
+
+            btn.appendChild(numSpan);
+            btn.appendChild(lblSpan);
+
+            if (hasKawaiiPhysics(opt)) {
+              const badge = document.createElement("span");
+              badge.className = "cycle-dd-badge";
+              badge.textContent = "Physics";
+              btn.appendChild(badge);
+            }
+
+            btn.onclick = async (ev) => {
+              ev.stopPropagation();
+              closeOpenDropdown();
+              const res = await callBridge("setenumparam", param.name, opt);
+              applyRes(res);
+            };
+
+            ddList.appendChild(btn);
+            if (isSel) selectedBtn = btn;
+          });
+
+          if (shown === 0) {
+            const empty = document.createElement("div");
+            empty.className = "cycle-dd-empty";
+            empty.textContent = "No matching styles";
+            ddList.appendChild(empty);
+          } else if (selectedBtn && !q) {
+            requestAnimationFrame(() => {
+              try { selectedBtn.scrollIntoView({ block: "nearest" }); } catch (_) {}
+            });
+          }
+        };
+
+        if (searchInput) {
+          searchInput.oninput = () => renderDropdownOptions(searchInput.value);
+          searchInput.onclick = (ev) => ev.stopPropagation();
+        }
+
+        prev.onclick = async (ev) => {
+          ev.stopPropagation();
+          applyRes(await callBridge("cycleenumparam", param.name, -1));
+        };
+        next.onclick = async (ev) => {
+          ev.stopPropagation();
+          applyRes(await callBridge("cycleenumparam", param.name, +1));
+        };
+        valEl.onclick = (ev) => {
+          ev.stopPropagation();
+          const willOpen = !item.classList.contains("is-open");
+          closeOpenDropdown();
+          if (willOpen) {
+            if (searchInput) searchInput.value = "";
+            renderDropdownOptions("");
+            item.classList.add("is-open");
+            ddPanel.classList.add("is-open");
+            document.body.appendChild(ddPanel);
+            openDropdownItem = item;
+            openDropdownPanel = ddPanel;
+            openDropdownAnchor = bar;
+            positionOpenDropdown();
+          }
+        };
 
         bar.appendChild(prev);
         bar.appendChild(valEl);
@@ -437,91 +670,206 @@
         return row;
       }
 
-      // ---- TAB 1: OUTFIT (Zero scroll, zero duplicate buttons!) ----
+      // Reusable floating dropdown selector for presets / archetypes / expressions (replaces noisy button walls!)
+      function createPresetDropdown({ label, items, currentId, onSelect, showCount = false, searchable = false }) {
+        const item = document.createElement("div");
+        item.className = "cycler-item";
+        const curIdx = Math.max(0, items.findIndex((x) => x.id === currentId));
+        const curObj = items[curIdx] || items[0] || { id: "", label: "Select" };
+
+        if (label) {
+          const meta = document.createElement("div");
+          meta.className = "cycler-meta";
+          const nameEl = document.createElement("span");
+          nameEl.className = "cycler-name";
+          nameEl.textContent = label;
+          meta.appendChild(nameEl);
+          if (showCount) {
+            const idxEl = document.createElement("span");
+            idxEl.className = "cycler-idx";
+            idxEl.textContent = `${curIdx + 1} / ${items.length}`;
+            meta.appendChild(idxEl);
+          }
+          item.appendChild(meta);
+        }
+
+        const bar = document.createElement("div");
+        bar.className = "cycler-bar";
+
+        const valEl = document.createElement("div");
+        valEl.className = "cycle-val";
+        valEl.title = "Click to open options";
+
+        const valText = document.createElement("span");
+        valText.className = "cycle-val-text";
+        valText.textContent = curObj.label;
+
+        const chev = document.createElement("span");
+        chev.className = "cycle-chevron";
+        chev.innerHTML = "&#9662;";
+
+        valEl.appendChild(valText);
+        valEl.appendChild(chev);
+        bar.appendChild(valEl);
+
+        const ddPanel = document.createElement("div");
+        ddPanel.className = "cycle-dropdown";
+
+        let searchInput = null;
+        if (searchable && items.length > 8) {
+          searchInput = document.createElement("input");
+          searchInput.type = "text";
+          searchInput.className = "cycle-dd-search";
+          searchInput.placeholder = `Search (${items.length})...`;
+          ddPanel.appendChild(searchInput);
+        }
+
+        const ddList = document.createElement("div");
+        ddList.className = "cycle-dd-list";
+        ddPanel.appendChild(ddList);
+
+        const renderList = (qText) => {
+          const q = (qText || "").trim().toLowerCase();
+          ddList.innerHTML = "";
+          let shown = 0;
+          items.forEach((opt, i) => {
+            if (q && opt.label.toLowerCase().indexOf(q) === -1) return;
+            shown++;
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "cycle-dd-opt" + (opt.id === currentId ? " is-selected" : "");
+            btn.innerHTML = `<span class="cycle-dd-num">${i + 1}.</span><span class="cycle-dd-label">${opt.label}</span>`;
+            btn.onclick = async (ev) => {
+              ev.stopPropagation();
+              closeOpenDropdown();
+              await onSelect(opt);
+            };
+            ddList.appendChild(btn);
+          });
+          if (shown === 0) {
+            const empty = document.createElement("div");
+            empty.className = "cycle-dd-empty";
+            empty.textContent = "No matching options";
+            ddList.appendChild(empty);
+          }
+        };
+
+        if (searchInput) {
+          searchInput.oninput = () => renderList(searchInput.value);
+          searchInput.onclick = (ev) => ev.stopPropagation();
+        }
+
+        valEl.onclick = (ev) => {
+          ev.stopPropagation();
+          const willOpen = !item.classList.contains("is-open");
+          closeOpenDropdown();
+          if (willOpen) {
+            if (searchInput) searchInput.value = "";
+            renderList("");
+            item.classList.add("is-open");
+            ddPanel.classList.add("is-open");
+            document.body.appendChild(ddPanel);
+            openDropdownItem = item;
+            openDropdownPanel = ddPanel;
+            openDropdownAnchor = bar;
+            positionOpenDropdown();
+          }
+        };
+
+        item.appendChild(bar);
+        return item;
+      }
+
+      // ---- TAB 1: OUTFIT (Streamlined: Loadout Dropdown + Garment Dropdowns + Collapsible Dye) ----
       function renderOutfit(container) {
+        const LOADOUTS = [
+          { id: "full",      label: "Full Assassin Set" },
+          { id: "no_hood",   label: "Without Hood (Show Hair & Face)" },
+          { id: "bare_legs", label: "No Trousers" },
+          { id: "shirtless", label: "Shirtless" },
+          { id: "undress",   label: "Base Body Only" }
+        ];
+
         const presetSec = document.createElement("div");
         presetSec.className = "section";
-        presetSec.innerHTML = `<div class="section-head"><span class="section-label">Quick Loadout</span></div>`;
-        const grid = document.createElement("div");
-        grid.className = "btn-grid cols-5";
-        [
-          { id: "full",      label: "Full" },
-          { id: "no_hood",   label: "No Hood" },
-          { id: "bare_legs", label: "No Pants" },
-          { id: "shirtless", label: "Shirtless" },
-          { id: "undress",   label: "Base" }
-        ].forEach((pr) => {
-          const b = document.createElement("button");
-          b.className = "m-btn";
-          b.textContent = pr.label;
-          b.onclick = async () => {
+        presetSec.innerHTML = `<div class="section-head"><span class="section-label">Loadout Preset</span></div>`;
+        presetSec.appendChild(createPresetDropdown({
+          items: LOADOUTS,
+          currentId: activeLoadoutId,
+          onSelect: async (pr) => {
+            activeLoadoutId = pr.id;
             const full = await callBridge("applyoutfitpreset", pr.id);
             if (full && full.ready) { appState = full; renderBody(); }
-          };
-          grid.appendChild(b);
-        });
-        presetSec.appendChild(grid);
+          }
+        }));
         container.appendChild(presetSec);
 
         const slotsSec = document.createElement("div");
         slotsSec.className = "section";
-        slotsSec.innerHTML = `<div class="section-head"><span class="section-label">Garment Slots</span><span class="panel-subtitle">Infinite Loop &lsaquo; &rsaquo;</span></div>`;
+        slotsSec.innerHTML = `<div class="section-head"><span class="section-label">Garment Slots</span></div>`;
         OUTFIT_SLOTS.forEach((s) => {
           const p = appState.params[s.param];
           if (p) slotsSec.appendChild(createCyclerRow(p, s.label));
         });
-        slotsSec.appendChild(document.createElement("div"));
         container.appendChild(slotsSec);
 
-        // 3-Channel RGB Outfit Dye section (P1.4)
+        // Collapsible 3-Channel Outfit Dye drawer (keeps Outfit tab crisp and uncluttered!)
         const dyeStrP = appState.params["DyeStrength"];
         const dyeP1 = appState.params["DyePrimaryRGB"];
         const dyeP2 = appState.params["DyeSecondaryRGB"];
         const dyeP3 = appState.params["DyeAccentRGB"];
         if (dyeStrP && dyeP1) {
-          const dyeSec = document.createElement("div");
-          dyeSec.className = "section";
-          dyeSec.innerHTML = `<div class="section-head"><span class="section-label">Outfit Dye (3-Ch RGB)</span><span class="pill-badge">${((dyeStrP.value || 0) * 100).toFixed(0)}%</span></div>`;
-          const dyeGrid = document.createElement("div");
-          dyeGrid.className = "btn-grid cols-3";
-          [
-            { label: "Default",  s: 0.0, c1: "#ffffff", c2: "#ffffff", c3: "#ffffff" },
-            { label: "Jade",     s: 1.0, c1: "#2a8ea0", c2: "#e8bc42", c3: "#282834" },
-            { label: "Gold",     s: 1.0, c1: "#c89b32", c2: "#542220", c3: "#201e24" },
-            { label: "Obsidian", s: 1.0, c1: "#282a32", c2: "#9e2428", c3: "#c9a648" },
-            { label: "Amethyst", s: 1.0, c1: "#683c94", c2: "#d4b468", c3: "#24202c" },
-            { label: "Bamboo",   s: 1.0, c1: "#3a784c", c2: "#ccb276", c3: "#2a2622" }
-          ].forEach((dp) => {
-            const b = document.createElement("button");
-            b.className = "m-btn";
-            b.textContent = dp.label;
-            b.onclick = async () => {
+          const DYE_PRESETS = [
+            { id: "Default",  label: "Default (Original)", s: 0.0, c1: "#ffffff", c2: "#ffffff", c3: "#ffffff" },
+            { id: "Jade",     label: "Imperial Jade",      s: 1.0, c1: "#2a8ea0", c2: "#e8bc42", c3: "#282834" },
+            { id: "Gold",     label: "Sovereign Gold",     s: 1.0, c1: "#c89b32", c2: "#542220", c3: "#201e24" },
+            { id: "Obsidian", label: "Obsidian Crimson",   s: 1.0, c1: "#282a32", c2: "#9e2428", c3: "#c9a648" },
+            { id: "Amethyst", label: "Shadow Amethyst",    s: 1.0, c1: "#683c94", c2: "#d4b468", c3: "#24202c" },
+            { id: "Bamboo",   label: "Bamboo Grove",       s: 1.0, c1: "#3a784c", c2: "#ccb276", c3: "#2a2622" }
+          ];
+
+          const drawer = document.createElement("div");
+          drawer.className = "drawer" + (dyeDrawerOpen ? "" : " is-closed");
+          const pctText = `${((dyeStrP.value || 0) * 100).toFixed(0)}%`;
+          drawer.innerHTML = `<div class="drawer-head"><span>Outfit Dye · ${pctText}</span><span>${dyeDrawerOpen ? "−" : "+"}</span></div>`;
+          const dBody = document.createElement("div");
+          dBody.className = "drawer-body";
+
+          drawer.firstElementChild.onclick = () => {
+            dyeDrawerOpen = !dyeDrawerOpen;
+            drawer.classList.toggle("is-closed", !dyeDrawerOpen);
+            drawer.firstElementChild.lastElementChild.textContent = dyeDrawerOpen ? "−" : "+";
+          };
+
+          dBody.appendChild(createPresetDropdown({
+            label: "Color Scheme",
+            items: DYE_PRESETS,
+            currentId: activeDyeLabel,
+            onSelect: async (dp) => {
+              activeDyeLabel = dp.id;
               const [r1, g1, b1] = hexToRgba01(dp.c1);
               const [r2, g2, b2] = hexToRgba01(dp.c2);
               const [r3, g3, b3] = hexToRgba01(dp.c3);
               const full = await callBridge("applydyepreset", dp.s, r1, g1, b1, r2, g2, b2, r3, g3, b3);
               if (full && full.ready) { appState = full; renderBody(); }
-            };
-            dyeGrid.appendChild(b);
-          });
-          dyeSec.appendChild(dyeGrid);
+            }
+          }));
 
           const strSl = createSlider(dyeStrP, "Dye Strength", (res) => {
-            const badge = dyeSec.querySelector(".pill-badge");
-            if (badge && res) badge.textContent = `${((res.value || 0) * 100).toFixed(0)}%`;
+            if (res) drawer.firstElementChild.firstElementChild.textContent = `Outfit Dye · ${((res.value || 0) * 100).toFixed(0)}%`;
           });
-          dyeSec.appendChild(strSl.wrap);
+          dBody.appendChild(strSl.wrap);
 
           const pickRow = document.createElement("div");
-          pickRow.style.cssText = "display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px;";
+          pickRow.style.cssText = "display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px;";
           [
-            { p: dyeP1, lbl: "Primary (R)" },
-            { p: dyeP2, lbl: "Sash (G)" },
-            { p: dyeP3, lbl: "Accent (B)" }
+            { p: dyeP1, lbl: "Primary" },
+            { p: dyeP2, lbl: "Sash" },
+            { p: dyeP3, lbl: "Accent" }
           ].forEach((item) => {
             if (!item.p) return;
             const box = document.createElement("label");
-            box.style.cssText = "display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10px;color:var(--text-secondary);cursor:pointer;";
+            box.style.cssText = "display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--text-secondary);cursor:pointer;";
             const inp = document.createElement("input");
             inp.type = "color";
             inp.className = "murim-color";
@@ -534,8 +882,7 @@
               if ((dyeStrP.value || 0) < 0.05) {
                 dyeStrP.value = 1.0;
                 strSl.input.value = "1"; strSl.val.textContent = "1.00"; updateSliderTrackBg(strSl.input);
-                const badge = dyeSec.querySelector(".pill-badge");
-                if (badge) badge.textContent = "100%";
+                drawer.firstElementChild.firstElementChild.textContent = "Outfit Dye · 100%";
                 await callBridge("setfloatparam", "DyeStrength", 1.0);
               }
             };
@@ -545,8 +892,9 @@
             box.appendChild(sp);
             pickRow.appendChild(box);
           });
-          dyeSec.appendChild(pickRow);
-          container.appendChild(dyeSec);
+          dBody.appendChild(pickRow);
+          drawer.appendChild(dBody);
+          container.appendChild(drawer);
         }
       }
 
@@ -574,8 +922,8 @@
         gSec.appendChild(gGrid);
         container.appendChild(gSec);
 
-        const phys = appState.physique || { fat: 0, muscle: 0, weights: {} };
-        const fatP = appState.params["PhysiqueFat"] || { name: "PhysiqueFat", min: -1, max: 1, value: phys.fat, default: 0 };
+        const phys = appState.physique || { fat: 0.5, muscle: 0, weights: {} };
+        const fatP = appState.params["PhysiqueFat"] || { name: "PhysiqueFat", min: 0, max: 1, value: phys.fat, default: 0.5 };
         const musP = appState.params["PhysiqueMuscle"] || { name: "PhysiqueMuscle", min: 0, max: 1, value: phys.muscle, default: 0 };
 
         const matSec = document.createElement("div");
@@ -583,7 +931,7 @@
         matSec.innerHTML = `
           <div class="section-head">
             <span class="section-label">Physique Matrix</span>
-            <span class="pill-badge" id="physBadge">Fat ${phys.fat >= 0 ? "+" : ""}${phys.fat.toFixed(2)} · Mus ${phys.muscle.toFixed(2)}</span>
+            <span class="pill-badge" id="physBadge">Fat ${phys.fat.toFixed(2)} · Mus ${phys.muscle.toFixed(2)}</span>
           </div>`;
 
         const pad = document.createElement("div");
@@ -623,34 +971,49 @@
         function renderMorphBars(w) {
           const el = drawer.querySelector("#morphBars");
           const rows = [
-            ["Skinny",    w.skinny || 0],
-            ["Heroic",    w.heroic || 0],
-            ["Fat",       w.fat || 0],
-            ["Bulky",     w.bulky || 0],
-            ["MuscleDef", w.muscleDef || 0]
+            ["Skinny",     w.skinny || 0,    1.0],
+            ["Heroic",     w.heroic || 0,    1.0],
+            ["Fat",        w.fat || 0,       1.0],
+            ["Bulky",      w.bulky || 0,     1.0],
+            ["MuscleDef",  w.muscleDef || 0, 1.0],
+            ["Face Fat",   w.faceFat || 0,   1.0],
+            ["Face Gaunt", w.faceGaunt || 0, 1.8]
           ];
-          el.innerHTML = rows.map(([k, v]) => `
+          el.innerHTML = rows.map(([k, v, scale]) => `
             <div class="morph-bar-row">
               <span style="color:var(--text-secondary)">${k}</span>
-              <div class="morph-bar-track"><div class="morph-bar-fill" style="width:${Math.min(100, v * 100).toFixed(1)}%"></div></div>
+              <div class="morph-bar-track"><div class="morph-bar-fill" style="width:${Math.min(100, (Math.abs(v) / scale) * 100).toFixed(1)}%"></div></div>
               <span class="slider-val">${v.toFixed(2)}</span>
             </div>`).join("");
         }
 
-        function syncVisuals(fat, muscle, weights) {
-          reticle.style.left = `${((fat + 1.0) / 2.0) * 100}%`;
-          reticle.style.top  = `${(1.0 - muscle) * 100}%`;
-          badge.textContent  = `Fat ${fat >= 0 ? "+" : ""}${fat.toFixed(2)} · Mus ${muscle.toFixed(2)}`;
-          if (weights) renderMorphBars(weights);
+        function syncSyncedFaceParams(weights) {
+          if (!weights || !appState || !appState.params) return;
+          if (typeof weights.faceFat === "number" && appState.params["Face_Fat"]) {
+            appState.params["Face_Fat"].value = weights.faceFat;
+          }
+          if (typeof weights.faceGaunt === "number" && appState.params["Face_Gaunt"]) {
+            appState.params["Face_Gaunt"].value = weights.faceGaunt;
+          }
         }
 
-        const fatSl = createSlider(fatP, "Body Fat (-1 Lean ↔ +1 Heavy)", (res) => {
+        function syncVisuals(fat, muscle, weights) {
+          reticle.style.left = `${Math.max(0, Math.min(1, fat)) * 100}%`;
+          reticle.style.top  = `${(1.0 - Math.max(0, Math.min(1, muscle))) * 100}%`;
+          badge.textContent  = `Fat ${fat.toFixed(2)} · Mus ${muscle.toFixed(2)}`;
+          if (weights) {
+            renderMorphBars(weights);
+            syncSyncedFaceParams(weights);
+          }
+        }
+
+        const fatSl = createSlider(fatP, "Body Fat", (res) => {
           if (res && res.physique) {
             appState.physique = res.physique;
             syncVisuals(res.physique.fat, res.physique.muscle, res.physique.weights);
           }
         });
-        const musSl = createSlider(musP, "Muscle Mass (0 Base → 1 Peak)", (res) => {
+        const musSl = createSlider(musP, "Muscle Mass", (res) => {
           if (res && res.physique) {
             appState.physique = res.physique;
             syncVisuals(res.physique.fat, res.physique.muscle, res.physique.weights);
@@ -660,7 +1023,7 @@
         slSec.appendChild(fatSl.wrap);
         slSec.appendChild(musSl.wrap);
 
-        // Height Uniform Scale slider (0.92x - 1.08x, keeps Mutable + capsules + Chaos Cloth 100% synced!)
+        // Height Uniform Scale slider (0.92x - 1.08x)
         const curH = typeof appState.heightScale === "number" ? appState.heightScale : 1.0;
         const baseCm = typeof appState.baseHeightCm === "number" ? appState.baseHeightCm : (curGender === "Female" ? 168.3 : 180.0);
         const hWrap = document.createElement("div");
@@ -669,10 +1032,10 @@
         hHead.className = "slider-head";
         const hLbl = document.createElement("span");
         hLbl.className = "slider-name";
-        hLbl.textContent = "Height (Uniform Scale)";
+        hLbl.textContent = "Height";
         const hVal = document.createElement("span");
         hVal.className = "slider-val";
-        const fmtHeight = (s) => `${(baseCm * s).toFixed(0)} cm (${s.toFixed(2)}×)`;
+        const fmtHeight = (s) => `${(baseCm * s).toFixed(0)} cm`;
         hVal.textContent = fmtHeight(curH);
         hHead.appendChild(hLbl);
         hHead.appendChild(hVal);
@@ -715,7 +1078,7 @@
 
         let padTimer = null;
         const applyPhys = (fat, muscle, immediate) => {
-          fat = Math.max(-1, Math.min(1, fat));
+          fat = Math.max(0, Math.min(1, fat));
           muscle = Math.max(0, Math.min(1, muscle));
           fatP.value = fat; musP.value = muscle;
           fatSl.input.value = String(fat); fatSl.val.textContent = fat.toFixed(2); updateSliderTrackBg(fatSl.input);
@@ -734,26 +1097,30 @@
           else padTimer = setTimeout(run, 35);
         };
 
-        PHYSIQUE_PRESETS.forEach((pr) => {
-          const b = document.createElement("button");
-          b.className = "m-btn";
-          b.textContent = pr.label;
-          b.onclick = () => applyPhys(pr.fat, pr.muscle, true);
-          presetsRow.appendChild(b);
-        });
+        presetsRow.className = "";
+        presetsRow.appendChild(createPresetDropdown({
+          label: "Body Preset",
+          items: PHYSIQUE_PRESETS.map((pr) => ({ id: pr.label, label: pr.label, fat: pr.fat, muscle: pr.muscle })),
+          currentId: activePhysiqueLabel,
+          onSelect: async (pr) => {
+            activePhysiqueLabel = pr.id;
+            applyPhys(pr.fat, pr.muscle, true);
+            renderBody();
+          }
+        }));
 
         let dragging = false;
         const fromPtr = (ev, imm) => {
           const r = pad.getBoundingClientRect();
           const nx = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
           const ny = Math.max(0, Math.min(1, (ev.clientY - r.top) / r.height));
-          applyPhys(nx * 2.0 - 1.0, 1.0 - ny, imm);
+          applyPhys(nx, 1.0 - ny, imm);
         };
         pad.onpointerdown = (e) => { dragging = true; pad.setPointerCapture(e.pointerId); fromPtr(e, false); };
         pad.onpointermove = (e) => { if (dragging) fromPtr(e, false); };
         pad.onpointerup   = (e) => { if (dragging) { dragging = false; fromPtr(e, true); } };
 
-        syncVisuals(phys.fat || 0, phys.muscle || 0, phys.weights || {});
+        syncVisuals(typeof phys.fat === "number" ? phys.fat : 0.5, phys.muscle || 0, phys.weights || {});
       }
 
       // ---- TAB 3: HAIR & BEARD ----
@@ -779,7 +1146,7 @@
         container.appendChild(colSec);
       }
 
-      // ---- TAB 4: SKIN & EYES (Sub-tabs: Complexion | Eyes) ----
+      // ---- TAB 4: SKIN & EYES (Sub-tabs: Complexion | Details | Eyes) ----
       function renderSkinTab(container) {
         const strip = createHeadgearStrip();
         if (strip) container.appendChild(strip);
@@ -788,6 +1155,7 @@
         subBar.className = "subtab-bar";
         [
           { id: "complexion", label: "Complexion" },
+          { id: "details",    label: "Details" },
           { id: "eyes",       label: "Eyes" }
         ].forEach((st) => {
           const b = document.createElement("button");
@@ -798,25 +1166,377 @@
         });
         container.appendChild(subBar);
 
+        const isFem = (appState.gender || "Male").toLowerCase() === "female";
+
         if (skinSubTab === "complexion") {
           const sec = document.createElement("div");
           sec.className = "section";
           if (appState.params["SkinTintRGB"]) sec.appendChild(createColorRow(appState.params["SkinTintRGB"], "Skin Tone"));
+
+          // Curated 8-Complexion Clean AAA Selector (Seçenek A: PoT 4x2, 0 blemishes, 0.0000 neck seam)
+          const idxParam = appState.params["FaceSkinIndex"];
+          const mixParam = appState.params["FaceSkinMix"];
+          if (idxParam && mixParam) {
+            const COMPLEXION_NAMES = isFem
+              ? ["Porcelain Smooth", "Soft Rose", "Warm Velvet", "Natural Peach", "Sun-Kissed Clear", "Blushed Fair", "Radiant Warm", "Olive Satin"]
+              : ["Clean Smooth", "Fair Natural", "Warm Balanced", "Soft Rosy", "Sun-Kissed", "Olive Matte", "Youthful Clear", "Rugged Martial"];
+            const maxIdx = Math.min(COMPLEXION_NAMES.length - 1, Math.round(idxParam.max || 7));
+            const curMix = Number(mixParam.value || 0);
+            const curIdx = Math.max(0, Math.min(maxIdx, Math.round(idxParam.value || 0)));
+            const currentCompId = curMix < 0.01 ? "base" : String(curIdx);
+
+            const compItems = [{ id: "base", label: "Default Base" }].concat(
+              COMPLEXION_NAMES.slice(0, maxIdx + 1).map((nm, i) => ({ id: String(i), label: `${i + 1}. ${nm}` }))
+            );
+
+            const faceBox = document.createElement("div");
+            faceBox.style.cssText = "margin:8px 0 10px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);";
+            faceBox.appendChild(createPresetDropdown({
+              label: "Complexion",
+              items: compItems,
+              currentId: currentCompId,
+              onSelect: async (item) => {
+                if (item.id === "base") {
+                  mixParam.value = 0.0;
+                  await callBridge("setfloatparam", "FaceSkinMix", 0.0);
+                } else {
+                  const newIdx = Number(item.id);
+                  const newMix = curMix < 0.05 ? 1.0 : curMix;
+                  idxParam.value = newIdx;
+                  mixParam.value = newMix;
+                  await callBridge("setfloatparam", "FaceSkinIndex", newIdx);
+                  await callBridge("setfloatparam", "FaceSkinMix", newMix);
+                }
+                renderBody();
+              }
+            }));
+            faceBox.appendChild(createSlider(mixParam, "Complexion Blend").wrap);
+            sec.appendChild(faceBox);
+          }
+
+          // Unified Hybrid Aging (Face + Neck + Body + Auto-linked Hair/Eyes/Face Geometry)
+          const ageParam = appState.params["AgeWeight"];
+          const wrkDepthParam = appState.params["AgeNormalStrength"];
+          const wrkStyleParam = appState.params["WrinkleStyle"];
+          if (ageParam) {
+            const ageStageLabel = (v) => {
+              const pct = Math.round(v * 100);
+              if (v < 0.22) return `Young · ${pct}%`;
+              if (v < 0.52) return `Mature · ${pct}%`;
+              if (v < 0.80) return `Elder · ${pct}%`;
+              return `Grandmaster · ${pct}%`;
+            };
+            const applyAgeHybridSync = (res) => {
+              if (!res) return;
+              if (res.hybridSync && appState && appState.params) {
+                Object.entries(res.hybridSync).forEach(([k, v]) => {
+                  if (appState.params[k]) appState.params[k].value = v;
+                });
+              }
+              if (res.physique) appState.physique = res.physique;
+            };
+
+            const ageBox = document.createElement("div");
+            ageBox.style.cssText = "margin:0 0 10px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);";
+            const ageHead = document.createElement("div");
+            ageHead.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;";
+            ageHead.innerHTML = `<span class="section-label">Aging · Face &amp; Body</span><span style="font-size:11px;color:#d8b77e;font-weight:600;">${ageStageLabel(Number(ageParam.value || 0))}</span>`;
+            ageBox.appendChild(ageHead);
+
+            const ageHint = document.createElement("div");
+            ageHint.style.cssText = "font-size:10px;color:var(--text-muted, rgba(255,255,255,0.48));margin-bottom:5px;";
+            ageHint.textContent = "Hybrid link: Hair Gray · Eyes · Facial Volume (manual override ready)";
+            ageBox.appendChild(ageHint);
+
+            const ageSl = createSlider(ageParam, "Age", (res) => {
+              if (res && typeof res.value === "number") {
+                ageHead.lastElementChild.textContent = ageStageLabel(res.value);
+                applyAgeHybridSync(res);
+              }
+            });
+            ageBox.appendChild(ageSl.wrap);
+
+            if (wrkStyleParam) {
+              const WRINKLE_STYLES = isFem
+                ? ["Balanced Elder", "Weathered Matriarch", "Fine Radiating", "Graceful Mature"]
+                : ["Balanced Elder", "Weathered Sage", "Deep Laugh", "Gentle Mature"];
+              const curStyle = Math.max(0, Math.min(3, Math.round(wrkStyleParam.value || 0)));
+              const wsLbl = document.createElement("div");
+              wsLbl.style.cssText = "font-size:11px;color:var(--text-secondary);margin:6px 0 4px;";
+              wsLbl.textContent = "Wrinkle Style";
+              ageBox.appendChild(wsLbl);
+
+              const wsGrid = document.createElement("div");
+              wsGrid.className = "btn-grid cols-2";
+              WRINKLE_STYLES.forEach((lbl, idx) => {
+                const wb = document.createElement("button");
+                wb.className = "m-btn" + (curStyle === idx ? " active" : "");
+                wb.style.cssText = "font-size:11px;padding:5px 6px;";
+                wb.textContent = lbl;
+                wb.onclick = async () => {
+                  wrkStyleParam.value = idx;
+                  await callBridge("setfloatparam", "WrinkleStyle", idx);
+                  if (Number(ageParam.value || 0) < 0.05) {
+                    ageParam.value = 0.75;
+                    const res = await callBridge("setfloatparam", "AgeWeight", 0.75);
+                    applyAgeHybridSync(res);
+                  }
+                  renderBody();
+                };
+                wsGrid.appendChild(wb);
+              });
+              ageBox.appendChild(wsGrid);
+            }
+
+            if (wrkDepthParam) {
+              const wdWrap = createSlider(wrkDepthParam, "Wrinkle Depth").wrap;
+              wdWrap.style.marginTop = "6px";
+              ageBox.appendChild(wdWrap);
+            }
+            sec.appendChild(ageBox);
+          }
+
           const grid = document.createElement("div");
           grid.className = "slider-grid-2";
-          ["Melanin", "AgeWeight", "AgeNormalStrength", "SkinRoughness", "ScarIntensity", "StubbleIntensity"].forEach((pn) => {
+          ["Melanin", "SkinRoughness", "ScarIntensity", "StubbleIntensity"].forEach((pn) => {
+            if (isFem && pn === "StubbleIntensity") return;
             if (appState.params[pn]) grid.appendChild(createSlider(appState.params[pn]).wrap);
           });
           sec.appendChild(grid);
           container.appendChild(sec);
+        } else if (skinSubTab === "details") {
+          const sec = document.createElement("div");
+          sec.className = "section";
+
+          // 1. Wuxia Body & Face Tattoos / Markings
+          const btStP = appState.params["BodyTattooStyle"];
+          const btOpP = appState.params["BodyTattooOpacity"];
+          const ftStP = appState.params["FaceTattooStyle"];
+          const ftOpP = appState.params["FaceTattooOpacity"];
+          const tatColP = appState.params["TattooInkColor"];
+          if (btStP || ftStP) {
+            const tatBox = document.createElement("div");
+            tatBox.style.cssText = "margin:0 0 10px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);";
+            tatBox.innerHTML = `<div class="section-head" style="margin-bottom:6px;"><span class="section-label">Tattoos &amp; Markings</span></div>`;
+
+            if (btStP) {
+              const BODY_TATS = [
+                { id: "0", label: "None" },
+                { id: "1", label: "1. Back Dragon" },
+                { id: "2", label: "2. Chest Seal" },
+                { id: "3", label: "3. Martial Bands" },
+                { id: "4", label: "4. Spine Meridian" },
+                { id: "5", label: "5. Shoulder Flames" },
+                { id: "6", label: "6. Forearm Seals" },
+                { id: "7", label: "7. Heart Sigil" },
+                { id: "8", label: "8. Cloud Waves" }
+              ];
+              tatBox.appendChild(createPresetDropdown({
+                label: "Body Tattoo",
+                items: BODY_TATS,
+                currentId: String(Math.max(0, Math.min(8, Math.round(btStP.value || 0)))),
+                onSelect: async (it) => {
+                  const v = Number(it.id);
+                  btStP.value = v;
+                  await callBridge("setfloatparam", "BodyTattooStyle", v);
+                  renderBody();
+                }
+              }));
+              if (btOpP && Number(btStP.value || 0) > 0.5) {
+                tatBox.appendChild(createSlider(btOpP, "Body Ink Opacity").wrap);
+              }
+            }
+
+            if (ftStP) {
+              const FACE_TATS = [
+                { id: "0", label: "None" },
+                { id: "1", label: "1. Forehead Lotus (Huadian)" },
+                { id: "2", label: "2. Cheek Seal" },
+                { id: "3", label: "3. Jaw Talisman" },
+                { id: "4", label: "4. Eye Wing Marks" }
+              ];
+              const ftWrap = createPresetDropdown({
+                label: "Face Marking",
+                items: FACE_TATS,
+                currentId: String(Math.max(0, Math.min(4, Math.round(ftStP.value || 0)))),
+                onSelect: async (it) => {
+                  const v = Number(it.id);
+                  ftStP.value = v;
+                  await callBridge("setfloatparam", "FaceTattooStyle", v);
+                  renderBody();
+                }
+              });
+              ftWrap.style.marginTop = "6px";
+              tatBox.appendChild(ftWrap);
+              if (ftOpP && Number(ftStP.value || 0) > 0.5) {
+                tatBox.appendChild(createSlider(ftOpP, "Face Ink Opacity").wrap);
+              }
+            }
+
+            if (tatColP) {
+              const colRow = createColorRow(tatColP, "Ink Color");
+              colRow.style.marginTop = "6px";
+              tatBox.appendChild(colRow);
+            }
+            sec.appendChild(tatBox);
+          }
+
+          // 2. Freckles (Male & Female)
+          const frIntP = appState.params["FrecklesIntensity"];
+          const frStP  = appState.params["FrecklesStyle"];
+          if (frIntP) {
+            const frBox = document.createElement("div");
+            frBox.style.cssText = "margin:0 0 10px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);";
+            frBox.appendChild(createSlider(frIntP, "Freckles").wrap);
+            if (frStP) {
+              const FR_STYLES = ["Nose & Cheeks", "Fine Light", "Medium Natural", "Sun-Kissed"];
+              const curFr = Math.max(0, Math.min(3, Math.round(frStP.value || 0)));
+              const frGrid = document.createElement("div");
+              frGrid.className = "btn-grid cols-2";
+              frGrid.style.marginTop = "6px";
+              FR_STYLES.forEach((lbl, idx) => {
+                const b = document.createElement("button");
+                b.className = "m-btn" + (curFr === idx ? " active" : "");
+                b.style.cssText = "font-size:11px;padding:5px 6px;";
+                b.textContent = lbl;
+                b.onclick = async () => {
+                  frStP.value = idx;
+                  await callBridge("setfloatparam", "FrecklesStyle", idx);
+                  if (Number(frIntP.value || 0) < 0.05) {
+                    frIntP.value = 0.65;
+                    await callBridge("setfloatparam", "FrecklesIntensity", 0.65);
+                  }
+                  renderBody();
+                };
+                frGrid.appendChild(b);
+              });
+              frBox.appendChild(frGrid);
+            }
+            sec.appendChild(frBox);
+          }
+
+          // 3. Body Hair (Male only)
+          const bhIntP = appState.params["BodyHairIntensity"];
+          const bhStP  = appState.params["BodyHairStyle"];
+          if (!isFem && bhIntP) {
+            const bhBox = document.createElement("div");
+            bhBox.style.cssText = "margin:0 0 10px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);";
+            bhBox.appendChild(createSlider(bhIntP, "Body Hair").wrap);
+            if (bhStP) {
+              const BH_STYLES = [
+                { id: "0", label: "Light Chest" },
+                { id: "1", label: "Chest & Belly" },
+                { id: "2", label: "Athletic Full" },
+                { id: "3", label: "Rugged Warrior" },
+                { id: "4", label: "Arms & Legs Only" }
+              ];
+              const bhDD = createPresetDropdown({
+                label: "Coverage",
+                items: BH_STYLES,
+                currentId: String(Math.max(0, Math.min(4, Math.round(bhStP.value || 0)))),
+                onSelect: async (it) => {
+                  const v = Number(it.id);
+                  bhStP.value = v;
+                  await callBridge("setfloatparam", "BodyHairStyle", v);
+                  if (Number(bhIntP.value || 0) < 0.05) {
+                    bhIntP.value = 0.65;
+                    await callBridge("setfloatparam", "BodyHairIntensity", 0.65);
+                  }
+                  renderBody();
+                }
+              });
+              bhDD.style.marginTop = "6px";
+              bhBox.appendChild(bhDD);
+            }
+            sec.appendChild(bhBox);
+          }
+
+          // 4. Female Makeup Suite (Wuxia Presets + Lipstick / Blush / Eyeshadow / Eyeliner)
+          const lipIntP = appState.params["LipstickIntensity"];
+          if (isFem && lipIntP) {
+            const mkBox = document.createElement("div");
+            mkBox.style.cssText = "margin:0 0 10px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);";
+            mkBox.innerHTML = `<div class="section-head" style="margin-bottom:6px;"><span class="section-label">Makeup Suite</span></div>`;
+
+            const MK_PRESETS = [
+              { id: "none",     label: "Natural (None)",    lip: 0.0,  lipC: "#ad434e", blu: 0.0,  bluC: "#d66b6b", shd: 0.0,  shdC: "#5e3d44", lin: 0.0,  linC: "#1a1a1f" },
+              { id: "maiden",   label: "Court Maiden",      lip: 0.55, lipC: "#c46868", blu: 0.42, bluC: "#db8a74", shd: 0.30, shdC: "#6e4638", lin: 0.48, linC: "#3b2720" },
+              { id: "empress",  label: "Crimson Empress",   lip: 0.88, lipC: "#8f1d28", blu: 0.48, bluC: "#c95868", shd: 0.58, shdC: "#5e3d44", lin: 0.88, linC: "#1a1a1f" },
+              { id: "assassin", label: "Shadow Assassin",   lip: 0.62, lipC: "#7a303a", blu: 0.22, bluC: "#b54c54", shd: 0.72, shdC: "#2d2834", lin: 0.92, linC: "#1a1a1f" },
+              { id: "jade",     label: "Smoky Jade",        lip: 0.48, lipC: "#ad434e", blu: 0.32, bluC: "#d66b6b", shd: 0.60, shdC: "#3d4c54", lin: 0.76, linC: "#222b38" }
+            ];
+            mkBox.appendChild(createPresetDropdown({
+              label: "Makeup Preset",
+              items: MK_PRESETS,
+              currentId: "none",
+              onSelect: async (pr) => {
+                const setF = async (k, v) => { if (appState.params[k]) { appState.params[k].value = v; await callBridge("setfloatparam", k, v); } };
+                const setC = async (k, hx) => { if (appState.params[k]) { appState.params[k].hex = hx; const [r,g,b,a] = hexToRgba01(hx); await callBridge("setcolorparam", k, r, g, b, a); } };
+                await setF("LipstickIntensity", pr.lip);   await setC("LipstickColor", pr.lipC);
+                await setF("BlushIntensity", pr.blu);      await setC("BlushColor", pr.bluC);
+                await setF("EyeshadowIntensity", pr.shd);  await setC("EyeshadowColor", pr.shdC);
+                await setF("EyelinerIntensity", pr.lin);   await setC("EyelinerColor", pr.linC);
+                renderBody();
+              }
+            }));
+
+            [
+              { f: "LipstickIntensity",  c: "LipstickColor",  lbl: "Lipstick" },
+              { f: "BlushIntensity",     c: "BlushColor",     lbl: "Blush" },
+              { f: "EyeshadowIntensity", c: "EyeshadowColor", lbl: "Eyeshadow" },
+              { f: "EyelinerIntensity",  c: "EyelinerColor",  lbl: "Eyeliner" }
+            ].forEach((m) => {
+              if (appState.params[m.f]) {
+                const sl = createSlider(appState.params[m.f], m.lbl).wrap;
+                sl.style.marginTop = "6px";
+                mkBox.appendChild(sl);
+              }
+              if (appState.params[m.c]) {
+                mkBox.appendChild(createColorRow(appState.params[m.c], `${m.lbl} Color`));
+              }
+            });
+            sec.appendChild(mkBox);
+          }
+
+          container.appendChild(sec);
         } else {
           const sec = document.createElement("div");
           sec.className = "section";
+
+          const irisStP = appState.params["IrisStyle"];
+          if (irisStP) {
+            const IRIS_PATTERNS = [
+              { id: "0", label: "1. Classic Radiating" },
+              { id: "1", label: "2. Soft Mist" },
+              { id: "2", label: "3. Deep Crypts" },
+              { id: "3", label: "4. Starburst" },
+              { id: "4", label: "5. Sharp Fiber" },
+              { id: "5", label: "6. Tiger Ring" },
+              { id: "6", label: "7. Storm Web" },
+              { id: "7", label: "8. Mystic Halo" },
+              { id: "8", label: "9. Jade Lotus" }
+            ];
+            const irisBox = document.createElement("div");
+            irisBox.style.cssText = "margin:0 0 10px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);";
+            irisBox.appendChild(createPresetDropdown({
+              label: "Iris Pattern (9 Styles)",
+              items: IRIS_PATTERNS,
+              currentId: String(Math.max(0, Math.min(8, Math.round(irisStP.value || 0)))),
+              onSelect: async (it) => {
+                const v = Number(it.id);
+                irisStP.value = v;
+                await callBridge("setfloatparam", "IrisStyle", v);
+                renderBody();
+              }
+            }));
+            sec.appendChild(irisBox);
+          }
+
           if (appState.params["IrisColor"]) sec.appendChild(createColorRow(appState.params["IrisColor"], "Iris Color"));
           if (appState.params["ScleraColor"]) sec.appendChild(createColorRow(appState.params["ScleraColor"], "Sclera Tint"));
           const grid = document.createElement("div");
           grid.className = "slider-grid-2";
-          ["IrisRadiusUV", "PupilScale", "LimbalRing", "ScleraWear"].forEach((pn) => {
+          ["IrisRadiusUV", "PupilScale", "LimbalRing", "ScleraWear", "ScleraVeins"].forEach((pn) => {
             if (appState.params[pn]) grid.appendChild(createSlider(appState.params[pn]).wrap);
           });
           sec.appendChild(grid);
@@ -860,14 +1580,11 @@
       function renderFacePresetSub(container) {
         const archSec = document.createElement("div");
         archSec.className = "section";
-        archSec.innerHTML = `<div class="section-head"><span class="section-label">Heritage Archetype</span></div>`;
-        const grid = document.createElement("div");
-        grid.className = "btn-grid cols-2";
-        FACE_ARCHETYPES.forEach((arch) => {
-          const b = document.createElement("button");
-          b.className = "m-btn" + (activeArchetype === arch.id ? " active" : "");
-          b.textContent = arch.label;
-          b.onclick = async () => {
+        archSec.innerHTML = `<div class="section-head"><span class="section-label">Heritage</span></div>`;
+        archSec.appendChild(createPresetDropdown({
+          items: FACE_ARCHETYPES,
+          currentId: activeArchetype,
+          onSelect: async (arch) => {
             activeArchetype = arch.id;
             const full = await callBridge("resetstateparams", "Face Shape");
             if (full && full.ready) appState = full;
@@ -876,20 +1593,24 @@
               if (appState.params[pn]) appState.params[pn].value = val;
             }
             renderBody();
-          };
-          grid.appendChild(b);
-        });
-        archSec.appendChild(grid);
+          }
+        }));
         container.appendChild(archSec);
 
-        // Key primary facial fullness sliders
+        // Key primary facial fullness sliders (auto-synced with Body Fat, manually overridable)
         const primSec = document.createElement("div");
         primSec.className = "section";
-        primSec.innerHTML = `<div class="section-head"><span class="section-label">Facial Volume</span></div>`;
+        primSec.innerHTML = `<div class="section-head"><span class="section-label">Facial Volume</span><span class="pill-badge">Body Sync · Manual</span></div>`;
         const pGrid = document.createElement("div");
         pGrid.className = "slider-grid-2";
         ["Face_Fat", "Face_Gaunt", "Face_Asymmetry", "Face_Layer1_Mix"].forEach((pn) => {
-          if (appState.params[pn]) pGrid.appendChild(createSlider(appState.params[pn]).wrap);
+          if (appState.params[pn]) {
+            pGrid.appendChild(createSlider(appState.params[pn], null, (res) => {
+              if (res && res.physique) {
+                appState.physique = res.physique;
+              }
+            }).wrap);
+          }
         });
         primSec.appendChild(pGrid);
         container.appendChild(primSec);
@@ -957,9 +1678,7 @@
       function renderFaceExpressionSub(container) {
         const expSec = document.createElement("div");
         expSec.className = "section";
-        expSec.innerHTML = `<div class="section-head"><span class="section-label">Expression Preset</span></div>`;
-        const grid = document.createElement("div");
-        grid.className = "btn-grid cols-3";
+        expSec.innerHTML = `<div class="section-head"><span class="section-label">Expression</span></div>`;
 
         const applyExpression = async (exprId, intensity) => {
           activeExprId = exprId;
@@ -973,17 +1692,14 @@
           }
         };
 
-        EXPRESSIONS.forEach((e) => {
-          const b = document.createElement("button");
-          b.className = "m-btn" + (activeExprId === e.id ? " active" : "");
-          b.textContent = e.label;
-          b.onclick = async () => {
+        expSec.appendChild(createPresetDropdown({
+          items: EXPRESSIONS,
+          currentId: activeExprId,
+          onSelect: async (e) => {
             await applyExpression(e.id, e.id === "neutral" ? 0.0 : Math.max(0.2, exprIntensity));
             renderBody();
-          };
-          grid.appendChild(b);
-        });
-        expSec.appendChild(grid);
+          }
+        }));
 
         // Single clean Expression Intensity slider
         const intItem = document.createElement("div");
@@ -1038,6 +1754,7 @@
       }
 
       function renderBody() {
+        closeOpenDropdown();
         const body = document.getElementById("contentBody");
         body.innerHTML = "";
         if (!appState || !appState.ready) {
@@ -1052,6 +1769,7 @@
       }
 
       function setCollapsed(isCol, notifyCpp) {
+        if (isCol) closeOpenDropdown();
         document.body.classList.toggle("is-collapsed", isCol);
         if (notifyCpp) callBridge("setleftpanelcollapsed", isCol);
       }

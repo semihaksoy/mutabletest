@@ -20,7 +20,34 @@ Build/
 *.log
 *.tmp
 *.bak
+*.orig
+*.swp
+*.swo
+*.patch_*
+*.exp
+*.lib
+*.dll
+*.exe
+*.ilk
+*.obj
+*.pch
+
+# Python caches (e.g. plugin editor toolsets)
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+# OS metadata
+.DS_Store
+Thumbs.db
+Desktop.ini
 
 # Unreal user-local content folders
 Content/Developers/
 Content/Collections/
+
+# Heavy Epic MetaHuman Haircard Groom meshes & 4K Hair Textures (~3.9 GB)
+# Distributed via Google Drive pack (keeps GitHub repo well below the 5 GB soft cap).
+Content/MurimSim/Characters/Grooms/
+Content/MurimSim/Characters/Textures/Hair/

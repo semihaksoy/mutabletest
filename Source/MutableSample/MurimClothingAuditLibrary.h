@@ -543,7 +543,7 @@ public:
 		UCustomizableObject* CustomizableObject,
 		FVector Location,
 		FRotator Rotation,
-		float PhysiqueFat = 0.0f,
+		float PhysiqueFat = 0.5f,
 		float PhysiqueMuscle = 0.0f,
 		FLinearColor DyePrimary = FLinearColor(1.0f, 1.0f, 1.0f, 1.0f),
 		float DyeStrength = 0.0f,
