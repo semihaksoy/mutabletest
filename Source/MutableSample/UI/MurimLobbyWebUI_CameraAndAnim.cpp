@@ -140,11 +140,11 @@ void UMurimLobbyWebUISubsystem::UpdateViewportCameraControls(float DeltaTime)
 	{
 		if (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp))
 		{
-			TargetCamDistCm = FMath::Clamp(TargetCamDistCm * 0.88f, 65.0f, 1800.0f);
+			TargetCamDistCm = FMath::Clamp(TargetCamDistCm * 0.88f, 65.0f, 2200.0f);
 		}
 		else if (PC->WasInputKeyJustPressed(EKeys::MouseScrollDown))
 		{
-			TargetCamDistCm = FMath::Clamp(TargetCamDistCm * 1.13f, 65.0f, 1800.0f);
+			TargetCamDistCm = FMath::Clamp(TargetCamDistCm * 1.13f, 65.0f, 2200.0f);
 		}
 	}
 

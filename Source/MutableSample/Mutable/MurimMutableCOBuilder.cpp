@@ -173,12 +173,12 @@ UCustomizableObject* UMurimMutableTestLibrary::BuildAndCompileMurimCrimsonCO(
 		Ctx, ClothingSlots, RemoveMeshRules, EnumRemoveMeshRules, ClipMorphRules,
 		FindPinByDirAndCategory(ReshapeModeEnum, EGPD_Output), bRecomputeReshapedNormals, bApplyLaplacianSmoothing);
 
-	// 5. SkeletalMesh ObjectMake (3 LODs, LOD0 CPU access) -> ComponentSkeletalMesh -> RootObject
+	// 5. SkeletalMesh ObjectMake (4 LODs, LOD0 CPU access) -> ComponentSkeletalMesh -> RootObject
 	UEdGraphNode* ObjMake = SpawnNode(Graph, TEXT("CONodeSkeletalMeshObjectMake"), Ctx.MergeX + 120, 0);
 	SetStringProp(ObjMake, TEXT("SkeletalMeshName"), TEXT("Body"));
 	if (FNumericProperty* NumLodsProp = CastField<FNumericProperty>(FindFProperty<FProperty>(ObjMake->GetClass(), TEXT("NumLODs"))))
 	{
-		NumLodsProp->SetIntPropertyValue(NumLodsProp->ContainerPtrToValuePtr<void>(ObjMake), (uint64)3);
+		NumLodsProp->SetIntPropertyValue(NumLodsProp->ContainerPtrToValuePtr<void>(ObjMake), (uint64)4);
 		FPropertyChangedEvent Evt(NumLodsProp);
 		ObjMake->PostEditChangeProperty(Evt);
 	}

@@ -46,7 +46,7 @@ namespace MurimStudioLodInternal
 		{
 			return;
 		}
-		static constexpr float IsoScreenSizes[4] = { 1.0f, 0.48f, 0.22f, 0.10f };
+		static constexpr float IsoScreenSizes[4] = { 1.0f, 0.52f, 0.28f, 0.16f };
 		const int32 NumLods = Mesh->GetLODNum();
 		bool bChanged = false;
 		for (int32 LodIdx = 0; LodIdx < NumLods; ++LodIdx)

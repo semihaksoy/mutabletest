@@ -28,7 +28,7 @@ void AMutableSampleCustomizableActor::BeginPlay()
 
 void AMutableSampleCustomizableActor::ApplyIsometricLodThresholds(UCustomizableObjectInstance* Instance)
 {
-	static constexpr float IsoScreenSizes[4] = { 1.0f, 0.48f, 0.22f, 0.10f };
+	static constexpr float IsoScreenSizes[4] = { 1.0f, 0.52f, 0.28f, 0.16f };
 	for (USkeletalMeshComponent* Comp : GetActorSkeletalMeshComponents())
 	{
 		USkeletalMesh* Mesh = Comp ? Comp->GetSkeletalMeshAsset() : nullptr;
