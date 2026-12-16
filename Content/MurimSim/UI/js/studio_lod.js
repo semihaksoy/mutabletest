@@ -22,6 +22,16 @@
     return n >= 1000 ? (n / 1000).toFixed(1) + "K" : String(n);
   }
 
+  function fmtBadge(lod, tris, dcs, distM) {
+    const d = typeof distM === "number" && distM > 0 ? ` · ${distM.toFixed(1)}m` : "";
+    return `L${lod} · ${fmtTris(tris)} · ${dcs} DC${d}`;
+  }
+
+  function updateBadge(lod, tris, dcs, distM) {
+    const el = document.getElementById("lodStatsPill");
+    if (el) el.textContent = fmtBadge(lod, tris, dcs, distM);
+  }
+
   function createSection(ctx) {
     const studio = ctx.getStudio() || {};
     const forced = typeof studio.forcedLod === "number" ? studio.forcedLod : -1;
@@ -29,15 +39,16 @@
     const lodCount = typeof studio.lodCount === "number" ? studio.lodCount : 1;
     const tris = typeof studio.activeTris === "number" ? studio.activeTris : 0;
     const dcs = typeof studio.activeDrawCalls === "number" ? studio.activeDrawCalls : 0;
+    const distM = typeof studio.camDistM === "number" ? studio.camDistM : 0;
     const teethOn = studio.teethVisible !== false;
 
     const sec = document.createElement("div");
     sec.className = "section";
-    const badgeTxt = `L${activeLod} · ${fmtTris(tris)} · ${dcs} DC`;
+    const badgeTxt = fmtBadge(activeLod, tris, dcs, distM);
     sec.innerHTML =
       `<div class="section-head">` +
       `<span class="section-label">LOD Preview</span>` +
-      `<span class="lod-stats-pill">${badgeTxt}</span>` +
+      `<span class="lod-stats-pill" id="lodStatsPill">${badgeTxt}</span>` +
       `</div>`;
 
     const grid = document.createElement("div");
@@ -87,5 +98,5 @@
     return sec;
   }
 
-  global.MurimStudioLod = { createSection };
+  global.MurimStudioLod = { createSection, updateBadge };
 })(window);

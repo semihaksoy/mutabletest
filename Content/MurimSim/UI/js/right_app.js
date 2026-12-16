@@ -77,6 +77,18 @@
     const s = await Core.callBridge("getstudiostatusjson");
     if (s) { studio = s; renderBody(); }
   };
+  global.onMurimLodTelemetry = (lod, tris, dcs, distM, hasTeeth) => {
+    if (studio) {
+      studio.activeLod = Number(lod) || 0;
+      studio.activeTris = Number(tris) || 0;
+      studio.activeDrawCalls = Number(dcs) || 0;
+      studio.camDistM = Number(distM) || 0;
+      studio.hasTeethSection = !!hasTeeth;
+    }
+    if (global.MurimStudioLod && global.MurimStudioLod.updateBadge) {
+      global.MurimStudioLod.updateBadge(Number(lod) || 0, Number(tris) || 0, Number(dcs) || 0, Number(distM) || 0);
+    }
+  };
   global.onMurimCameraPose = (yaw, pitch, panX, panY) => {
     camPose = { yaw: Number(yaw) || 0, pitch: Number(pitch) || 0, panX: Number(panX) || 0, panY: Number(panY) || 0 };
     if (viewCubeRedrawFn) viewCubeRedrawFn();

@@ -7,6 +7,7 @@
 #include "MuCO/CustomizableSkeletalComponent.h"
 
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 
 
 void AMutableSampleCustomizableActor::BeginPlay()
@@ -17,6 +18,53 @@ void AMutableSampleCustomizableActor::BeginPlay()
 		UMurimClothSyncComponent* SyncComp = NewObject<UMurimClothSyncComponent>(this, TEXT("MurimClothSyncComp"));
 		AddInstanceComponent(SyncComp);
 		SyncComp->RegisterComponent();
+	}
+	if (UCustomizableObjectInstance* COInstance = GetInstance())
+	{
+		COInstance->UpdatedDelegate.AddUniqueDynamic(this, &AMutableSampleCustomizableActor::ApplyIsometricLodThresholds);
+		ApplyIsometricLodThresholds(COInstance);
+	}
+}
+
+void AMutableSampleCustomizableActor::ApplyIsometricLodThresholds(UCustomizableObjectInstance* Instance)
+{
+	static constexpr float IsoScreenSizes[4] = { 1.0f, 0.48f, 0.22f, 0.10f };
+	for (USkeletalMeshComponent* Comp : GetActorSkeletalMeshComponents())
+	{
+		USkeletalMesh* Mesh = Comp ? Comp->GetSkeletalMeshAsset() : nullptr;
+		if (!Mesh)
+		{
+			continue;
+		}
+		bool bChanged = false;
+		const int32 NumLods = Mesh->GetLODNum();
+		for (int32 LodIdx = 0; LodIdx < NumLods; ++LodIdx)
+		{
+			if (FSkeletalMeshLODInfo* LodInfo = Mesh->GetLODInfo(LodIdx))
+			{
+				const float TargetSS = (LodIdx < 4) ? IsoScreenSizes[LodIdx] : 0.06f;
+				if (!FMath::IsNearlyEqual(LodInfo->ScreenSize.Default, TargetSS, 0.001f))
+				{
+					LodInfo->ScreenSize.Default = TargetSS;
+					bChanged = true;
+				}
+				if (!FMath::IsNearlyEqual(LodInfo->LODHysteresis, 0.02f, 0.001f))
+				{
+					LodInfo->LODHysteresis = 0.02f;
+					bChanged = true;
+				}
+			}
+		}
+		if (Comp->bSyncAttachParentLOD)
+		{
+			// Prevent Body from locking to LOD 0 when attached to an empty Head SkeletalMeshComponent!
+			Comp->bSyncAttachParentLOD = false;
+			bChanged = true;
+		}
+		if (bChanged)
+		{
+			Comp->MarkRenderStateDirty();
+		}
 	}
 }
 

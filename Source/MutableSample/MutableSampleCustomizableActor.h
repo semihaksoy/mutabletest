@@ -25,6 +25,10 @@ private:
 	UFUNCTION()
 	void SwitchComponentMaterials(UCustomizableObjectInstance* Instance);
 
+	/** Applies MurimSim isometric best-practice LOD ScreenSize thresholds (1.0 / 0.48 / 0.22 / 0.10) to generated meshes. */
+	UFUNCTION()
+	void ApplyIsometricLodThresholds(UCustomizableObjectInstance* Instance);
+
 	/** @return the instance represented in all the actor components. */
 	UCustomizableObjectInstance* GetInstance();
 

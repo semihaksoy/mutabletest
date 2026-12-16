@@ -363,6 +363,8 @@ private:
 	int32 ForcedLodMode = -1;
 	bool bTeethVisible = true;
 	TWeakObjectPtr<class USkeletalMesh> LastObservedLodMesh;
+	int32 LastObservedActiveLod = -1;
+	float LastObservedLodDistM = -1.0f;
 	bool bCapturedInitialYaw = false;
 	float InitialCharYaw = 0.0f;
 

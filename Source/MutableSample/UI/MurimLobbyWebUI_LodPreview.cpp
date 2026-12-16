@@ -40,6 +40,96 @@ namespace MurimStudioLodInternal
 		return false;
 	}
 
+	static void ApplyIsometricLodScreenSizes(USkeletalMesh* Mesh, USkeletalMeshComponent* Comp)
+	{
+		if (!Mesh)
+		{
+			return;
+		}
+		static constexpr float IsoScreenSizes[4] = { 1.0f, 0.48f, 0.22f, 0.10f };
+		const int32 NumLods = Mesh->GetLODNum();
+		bool bChanged = false;
+		for (int32 LodIdx = 0; LodIdx < NumLods; ++LodIdx)
+		{
+			if (FSkeletalMeshLODInfo* LodInfo = Mesh->GetLODInfo(LodIdx))
+			{
+				const float TargetSS = (LodIdx < 4) ? IsoScreenSizes[LodIdx] : 0.06f;
+				if (!FMath::IsNearlyEqual(LodInfo->ScreenSize.Default, TargetSS, 0.001f))
+				{
+					LodInfo->ScreenSize.Default = TargetSS;
+					bChanged = true;
+				}
+				if (!FMath::IsNearlyEqual(LodInfo->LODHysteresis, 0.02f, 0.001f))
+				{
+					LodInfo->LODHysteresis = 0.02f;
+					bChanged = true;
+				}
+			}
+		}
+		if (Comp && Comp->bSyncAttachParentLOD)
+		{
+			Comp->bSyncAttachParentLOD = false;
+			bChanged = true;
+		}
+		if (bChanged && Comp)
+		{
+			Comp->MarkRenderStateDirty();
+		}
+	}
+
+	static void ComputeLiveLodMetrics(
+		USkeletalMeshComponent* Body,
+		int32 ForcedLodMode,
+		int32& OutLodCount,
+		int32& OutActiveLod,
+		int32& OutTris,
+		int32& OutVerts,
+		int32& OutDrawCalls,
+		bool& OutHasTeeth)
+	{
+		OutLodCount = 0;
+		OutActiveLod = 0;
+		OutTris = 0;
+		OutVerts = 0;
+		OutDrawCalls = 0;
+		OutHasTeeth = false;
+		if (!Body)
+		{
+			return;
+		}
+		const USkeletalMesh* Mesh = Body->GetSkeletalMeshAsset();
+		const FSkeletalMeshRenderData* RD = Mesh ? Mesh->GetResourceForRendering() : nullptr;
+		if (!RD || RD->LODRenderData.Num() <= 0)
+		{
+			return;
+		}
+		OutLodCount = RD->LODRenderData.Num();
+		OutActiveLod = (ForcedLodMode >= 0)
+			? FMath::Clamp(ForcedLodMode, 0, OutLodCount - 1)
+			: FMath::Clamp(Body->GetPredictedLODLevel(), 0, OutLodCount - 1);
+
+		const FSkeletalMeshLODRenderData& LodData = RD->LODRenderData[OutActiveLod];
+		OutVerts = static_cast<int32>(LodData.GetNumVertices());
+		for (int32 SecIdx = 0; SecIdx < LodData.RenderSections.Num(); ++SecIdx)
+		{
+			const FSkelMeshRenderSection& Sec = LodData.RenderSections[SecIdx];
+			if (Sec.bDisabled || Sec.NumTriangles == 0)
+			{
+				continue;
+			}
+			if (IsTeethMaterialSlot(Body, Mesh, Sec.MaterialIndex))
+			{
+				OutHasTeeth = true;
+			}
+			if (!Body->IsMaterialSectionShown(Sec.MaterialIndex, OutActiveLod))
+			{
+				continue;
+			}
+			OutTris += static_cast<int32>(Sec.NumTriangles);
+			OutDrawCalls += 1;
+		}
+	}
+
 	static void ApplyForcedLodToActor(AActor* CharActor, int32 LodMode)
 	{
 		if (!CharActor)
@@ -124,20 +214,42 @@ void UMurimLobbyWebUISubsystem::EnsureStudioLodAndTeethIntact()
 {
 	USkeletalMeshComponent* Body = ResolveBodyMeshComponent();
 	USkeletalMesh* CurMesh = Body ? Body->GetSkeletalMeshAsset() : nullptr;
-	if (!CurMesh || LastObservedLodMesh.Get() == CurMesh)
+	if (!CurMesh)
 	{
 		return;
 	}
-	LastObservedLodMesh = CurMesh;
-	if (ForcedLodMode >= 0)
+	if (LastObservedLodMesh.Get() != CurMesh)
 	{
-		MurimStudioLodInternal::ApplyForcedLodToActor(ResolveCharacterActor(), ForcedLodMode);
+		LastObservedLodMesh = CurMesh;
+		MurimStudioLodInternal::ApplyIsometricLodScreenSizes(CurMesh, Body);
+		if (ForcedLodMode >= 0)
+		{
+			MurimStudioLodInternal::ApplyForcedLodToActor(ResolveCharacterActor(), ForcedLodMode);
+		}
+		if (!bTeethVisible)
+		{
+			MurimStudioLodInternal::ApplyTeethToggleToComp(Body, false);
+		}
+		LastObservedActiveLod = -1;
+		LastObservedLodDistM = -1.0f;
+		BroadcastJsEvent(TEXT("window.onMurimLodMeshUpdated && window.onMurimLodMeshUpdated();"));
+		return;
 	}
-	if (!bTeethVisible)
+
+	int32 LodCount = 0, ActiveLod = 0, ActiveTris = 0, ActiveVerts = 0, ActiveDC = 0;
+	bool bHasTeeth = false;
+	MurimStudioLodInternal::ComputeLiveLodMetrics(
+		Body, ForcedLodMode, LodCount, ActiveLod, ActiveTris, ActiveVerts, ActiveDC, bHasTeeth);
+	const float DistM = FMath::RoundToFloat(CurrentCamDistCm / 10.0f) * 0.1f;
+
+	if (ActiveLod != LastObservedActiveLod || FMath::Abs(DistM - LastObservedLodDistM) >= 0.2f)
 	{
-		MurimStudioLodInternal::ApplyTeethToggleToComp(Body, false);
+		LastObservedActiveLod = ActiveLod;
+		LastObservedLodDistM = DistM;
+		BroadcastJsEvent(FString::Printf(
+			TEXT("window.onMurimLodTelemetry && window.onMurimLodTelemetry(%d,%d,%d,%.1f,%s);"),
+			ActiveLod, ActiveTris, ActiveDC, DistM, bHasTeeth ? TEXT("true") : TEXT("false")));
 	}
-	BroadcastJsEvent(TEXT("window.onMurimLodMeshUpdated && window.onMurimLodMeshUpdated();"));
 }
 
 void UMurimLobbyWebUISubsystem::AppendLodTelemetryToJson(TSharedRef<FJsonObject> StudioObj)
@@ -151,42 +263,9 @@ void UMurimLobbyWebUISubsystem::AppendLodTelemetryToJson(TSharedRef<FJsonObject>
 
 	if (USkeletalMeshComponent* Body = ResolveBodyMeshComponent())
 	{
-		const USkeletalMesh* Mesh = Body->GetSkeletalMeshAsset();
-		const FSkeletalMeshRenderData* RD = Mesh ? Mesh->GetResourceForRendering() : nullptr;
-		if (RD && RD->LODRenderData.Num() > 0)
-		{
-			LodCount = RD->LODRenderData.Num();
-			if (ForcedLodMode >= 0)
-			{
-				ActiveLod = FMath::Clamp(ForcedLodMode, 0, LodCount - 1);
-			}
-			else
-			{
-				ActiveLod = FMath::Clamp(Body->GetPredictedLODLevel(), 0, LodCount - 1);
-			}
-
-			const FSkeletalMeshLODRenderData& LodData = RD->LODRenderData[ActiveLod];
-			ActiveVerts = static_cast<int32>(LodData.GetNumVertices());
-			for (int32 SecIdx = 0; SecIdx < LodData.RenderSections.Num(); ++SecIdx)
-			{
-				const FSkelMeshRenderSection& Sec = LodData.RenderSections[SecIdx];
-				if (Sec.bDisabled || Sec.NumTriangles == 0)
-				{
-					continue;
-				}
-				const bool bIsTeeth = MurimStudioLodInternal::IsTeethMaterialSlot(Body, Mesh, Sec.MaterialIndex);
-				if (bIsTeeth)
-				{
-					bHasTeethSection = true;
-				}
-				if (!Body->IsMaterialSectionShown(Sec.MaterialIndex, ActiveLod))
-				{
-					continue;
-				}
-				ActiveTris += static_cast<int32>(Sec.NumTriangles);
-				ActiveDrawCalls += 1;
-			}
-		}
+		MurimStudioLodInternal::ApplyIsometricLodScreenSizes(Body->GetSkeletalMeshAsset(), Body);
+		MurimStudioLodInternal::ComputeLiveLodMetrics(
+			Body, ForcedLodMode, LodCount, ActiveLod, ActiveTris, ActiveVerts, ActiveDrawCalls, bHasTeethSection);
 	}
 
 	StudioObj->SetNumberField(TEXT("forcedLod"), ForcedLodMode);
@@ -195,6 +274,7 @@ void UMurimLobbyWebUISubsystem::AppendLodTelemetryToJson(TSharedRef<FJsonObject>
 	StudioObj->SetNumberField(TEXT("activeTris"), ActiveTris);
 	StudioObj->SetNumberField(TEXT("activeVerts"), ActiveVerts);
 	StudioObj->SetNumberField(TEXT("activeDrawCalls"), ActiveDrawCalls);
+	StudioObj->SetNumberField(TEXT("camDistM"), FMath::RoundToFloat(CurrentCamDistCm / 10.0f) * 0.1f);
 	StudioObj->SetBoolField(TEXT("teethVisible"), bTeethVisible);
 	StudioObj->SetBoolField(TEXT("hasTeethSection"), bHasTeethSection);
 }
