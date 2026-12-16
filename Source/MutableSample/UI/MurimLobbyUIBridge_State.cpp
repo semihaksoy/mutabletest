@@ -238,6 +238,7 @@ FString UMurimLobbyUIBridge::GetStudioStatusJson()
 	Studio->SetNumberField(TEXT("camPitch"), OwnerSubsystem->GetCameraOrbitPitchDeg());
 	Studio->SetNumberField(TEXT("camPanX"), OwnerSubsystem->GetCameraPanRightCm());
 	Studio->SetNumberField(TEXT("camPanY"), OwnerSubsystem->GetCameraPanUpCm());
+	OwnerSubsystem->AppendLodTelemetryToJson(Studio);
 
 	return MurimWebUIInternal::SerializeJsonObject(Studio);
 }

@@ -120,6 +120,22 @@
   color: var(--text-muted);
 }
 
+/* LOD Preview Switcher */
+.btn-grid.cols-5 {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.lod-stats-pill {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  white-space: nowrap;
+  color: var(--gold);
+  background: rgba(201, 166, 107, 0.12);
+  border: 1px solid rgba(201, 166, 107, 0.25);
+  border-radius: 3px;
+  padding: 1px 6px;
+}
+
 .viewcube-angle-badge {
   font-family: var(--font-mono);
   font-size: 10.5px;

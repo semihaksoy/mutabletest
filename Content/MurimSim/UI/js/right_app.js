@@ -72,6 +72,11 @@
   document.getElementById("btnReload").onclick        = () => Core.callBridge("reloadwebui");
 
   global.onMurimCollapseSync = (_, rightCol) => setCollapsed(!!rightCol, false);
+  global.onMurimLodMeshUpdated = async () => {
+    if (!studio || activeTab !== "anim") return;
+    const s = await Core.callBridge("getstudiostatusjson");
+    if (s) { studio = s; renderBody(); }
+  };
   global.onMurimCameraPose = (yaw, pitch, panX, panY) => {
     camPose = { yaw: Number(yaw) || 0, pitch: Number(pitch) || 0, panX: Number(panX) || 0, panY: Number(panY) || 0 };
     if (viewCubeRedrawFn) viewCubeRedrawFn();

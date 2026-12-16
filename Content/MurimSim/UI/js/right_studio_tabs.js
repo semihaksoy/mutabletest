@@ -231,6 +231,7 @@
     camSec.appendChild(zoomRow);
     container.appendChild(camSec);
     if (global.MurimStudioLighting) container.appendChild(global.MurimStudioLighting.createSection(ctx));
+    if (global.MurimStudioLod) container.appendChild(global.MurimStudioLod.createSection(ctx));
   }
 
   function renderPhysicsTab(container, ctx) {

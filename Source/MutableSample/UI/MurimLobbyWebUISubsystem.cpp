@@ -104,6 +104,7 @@ void UMurimLobbyWebUISubsystem::Tick(float DeltaTime)
 
 	// Preserve active Studio animation & timestamp seamlessly across Mutable async mesh rebuilds / gender swaps
 	EnsureStudioAnimationIntact(false);
+	EnsureStudioLodAndTeethIntact();
 
 	// Fallback proactive wrap guard ONLY when the character has no UMurimClothSyncComponent
 	// (UMurimClothSyncComponent performs automatic bone-seam detection for all animations and

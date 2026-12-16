@@ -179,6 +179,14 @@ public:
 	UFUNCTION()
 	FString SetLightingPreset(const FString& PresetName);
 
+	/** Forces character skeletal mesh LOD (-1 = Auto, 0..3 = LOD0..LOD3) and returns updated Studio JSON with live tri/DC stats. */
+	UFUNCTION()
+	FString SetForcedLod(int32 LodMode);
+
+	/** Toggles Teeth material section visibility on active character (for LOD0 dialogue/expression testing). */
+	UFUNCTION()
+	FString SetTeethVisible(bool bVisible);
+
 	/** Runs native C++ 3D Clothing & Capsule QA Auditor live on current character pose. */
 	UFUNCTION()
 	FString RunQuick3DAudit(bool bDrawMarkers);
@@ -248,6 +256,12 @@ public:
 	const FString& GetCurrentCameraPreset() const { return CurrentCamPreset; }
 	const FString& GetCurrentLightingPreset() const { return CurrentLightingPreset; }
 	bool ApplyLightingPreset(const FString& PresetName);
+	int32 GetForcedLodMode() const { return ForcedLodMode; }
+	bool IsTeethVisible() const { return bTeethVisible; }
+	void ApplyForcedLod(int32 LodMode);
+	void ApplyTeethVisibility(bool bVisible);
+	void EnsureStudioLodAndTeethIntact();
+	void AppendLodTelemetryToJson(TSharedRef<class FJsonObject> StudioObj);
 	float GetInitialCharacterYaw() const { return InitialCharYaw; }
 	float GetCameraRelYawDeg() const { return LastSentCamYaw; }
 	float GetCameraOrbitPitchDeg() const { return CurrentOrbitPitchDeg; }
@@ -346,6 +360,9 @@ private:
 	bool bBackstopEnabled = true;
 	FString CurrentCamPreset = TEXT("front");
 	FString CurrentLightingPreset = TEXT("studio");
+	int32 ForcedLodMode = -1;
+	bool bTeethVisible = true;
+	TWeakObjectPtr<class USkeletalMesh> LastObservedLodMesh;
 	bool bCapturedInitialYaw = false;
 	float InitialCharYaw = 0.0f;
 
