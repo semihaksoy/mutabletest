@@ -510,7 +510,7 @@ void UMurimClothSyncComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 			{
 				const int32 ForcedLod = BodyComp->GetForcedLOD(); // 0=auto, 1=LOD0, 2=LOD1...
 				const int32 EffectiveLod = (ForcedLod > 0) ? (ForcedLod - 1) : BodyComp->GetPredictedLODLevel();
-				if (EffectiveLod >= 1)
+				if (EffectiveLod > MaxClothLOD)
 				{
 					bShouldDisable = true;
 				}

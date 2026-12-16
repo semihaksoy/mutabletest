@@ -44,9 +44,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Murim|Cloth", meta = (ClampMin = "200.0"))
 	float ClothDisableDistanceCm = 1800.0f;
 
-	/** Disable Chaos Cloth automatically whenever SkeletalMeshComponent renders LOD1 or coarser. */
+	/** Disable Chaos Cloth automatically whenever SkeletalMeshComponent renders coarser than MaxClothLOD. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Murim|Cloth")
 	bool bDisableClothOnHigherLODs = true;
+
+	/** Highest LOD index permitted to run Chaos Cloth simulation (0=LOD0 only, 1=LOD0+LOD1 via shared 700v proxy). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Murim|Cloth", meta = (ClampMin = "0", ClampMax = "3"))
+	int32 MaxClothLOD = 1;
 
 	/** Proactively reset cloth just before looping single-node animation wrap-around (prevents snap explosions). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Murim|Cloth")

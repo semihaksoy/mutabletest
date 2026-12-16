@@ -54,6 +54,221 @@ static void UploadRebuiltClothVertexBuffer(
 	FlushRenderingCommands();
 }
 
+static FString BuildLod1ClothMappingForProxy(
+	const USkeletalMesh* SkelMesh,
+	FSkeletalMeshLODRenderData& LOD1,
+	const FSkelMeshRenderSection& LOD0Sec,
+	const FClothPhysicalMeshData& PhysMesh,
+	const TMap<FIntVector, TArray<MurimClothProxyBuilder::FTorsoRigidSample>>& RigidGrid,
+	int32 RigidSampleCount,
+	float MinSkirtZ,
+	float MaxSkirtZ,
+	const MurimClothReshape::FSeamAndGeodesicState& SeamState,
+	TArray<TPair<int32, TArray<FMeshToMeshVertData>>>& OutPendingLod1Mappings)
+{
+	const FPositionVertexBuffer& PosVB = LOD1.StaticVertexBuffers.PositionVertexBuffer;
+	const FStaticMeshVertexBuffer& StaticVB = LOD1.StaticVertexBuffers.StaticMeshVertexBuffer;
+	const uint32 TotalVBVerts = PosVB.GetNumVertices();
+	const FRawStaticIndexBuffer16or32Interface* IndexBuf = LOD1.MultiSizeIndexContainer.IsIndexBufferValid()
+		? LOD1.MultiSizeIndexContainer.GetIndexBuffer() : nullptr;
+	if (TotalVBVerts == 0 || !PosVB.GetAllowCPUAccess() || !IndexBuf)
+	{
+		return TEXT("LOD1Proxy=SKIP(NoCpuPosVB)");
+	}
+
+	// Resolve real SkelMesh material slot through FSkeletalMeshLODInfo::LODMaterialMap (culled LOD0-only sections shift raw MaterialIndex!)
+	auto ResolveLodMatIdx = [SkelMesh](int32 LodIdx, uint16 RawMatIdx) -> int32
+	{
+		if (const FSkeletalMeshLODInfo* Info = SkelMesh->GetLODInfo(LodIdx))
+		{
+			if (Info->LODMaterialMap.IsValidIndex(RawMatIdx) && Info->LODMaterialMap[RawMatIdx] != INDEX_NONE)
+			{
+				return Info->LODMaterialMap[RawMatIdx];
+			}
+		}
+		return (int32)RawMatIdx;
+	};
+	const TArray<FSkeletalMaterial>& MeshMats = SkelMesh->GetMaterials();
+	const int32 Lod0RealMat = ResolveLodMatIdx(0, LOD0Sec.MaterialIndex);
+	const FName Lod0SlotName = MeshMats.IsValidIndex(Lod0RealMat) ? MeshMats[Lod0RealMat].MaterialSlotName : NAME_None;
+	TArray<float> SecMinZ, SecMaxZ;
+	SecMinZ.Init(1e9f, LOD1.RenderSections.Num());
+	SecMaxZ.Init(-1e9f, LOD1.RenderSections.Num());
+	for (int32 i = 0; i < LOD1.RenderSections.Num(); ++i)
+	{
+		const FSkelMeshRenderSection& S1 = LOD1.RenderSections[i];
+		for (uint32 v = 0; v < S1.NumVertices; ++v)
+		{
+			const uint32 GIdx = S1.BaseVertexIndex + v;
+			if (GIdx < TotalVBVerts)
+			{
+				const float Z = PosVB.VertexPosition(GIdx).Z;
+				SecMinZ[i] = FMath::Min(SecMinZ[i], Z);
+				SecMaxZ[i] = FMath::Max(SecMaxZ[i], Z);
+			}
+		}
+	}
+
+	// Primary match: existing clothing section with identical AssetGuid; fallback: resolved material slot + skirt Z-overlap
+	TArray<int32> MatchingSecIndices;
+	for (int32 i = 0; i < LOD1.RenderSections.Num(); ++i)
+	{
+		const FSkelMeshRenderSection& S1 = LOD1.RenderSections[i];
+		if (S1.HasClothingData() && S1.ClothingData.AssetGuid == LOD0Sec.ClothingData.AssetGuid)
+		{
+			MatchingSecIndices.Add(i);
+		}
+	}
+	if (MatchingSecIndices.IsEmpty())
+	{
+		for (int32 i = 0; i < LOD1.RenderSections.Num(); ++i)
+		{
+			const FSkelMeshRenderSection& S1 = LOD1.RenderSections[i];
+			if (S1.NumVertices == 0 || S1.NumTriangles == 0) { continue; }
+			const int32 S1RealMat = ResolveLodMatIdx(1, S1.MaterialIndex);
+			const FName S1Slot = MeshMats.IsValidIndex(S1RealMat) ? MeshMats[S1RealMat].MaterialSlotName : NAME_None;
+			const bool bSlotMatch = (S1RealMat == Lod0RealMat) || (Lod0SlotName != NAME_None && S1Slot == Lod0SlotName);
+			if (!bSlotMatch) { continue; }
+			if (SecMinZ[i] >= MinSkirtZ - 15.0f && SecMinZ[i] <= MinSkirtZ + 15.0f &&
+				SecMaxZ[i] >= MaxSkirtZ - 15.0f && SecMaxZ[i] <= MaxSkirtZ + 15.0f)
+			{
+				MatchingSecIndices.Add(i);
+			}
+		}
+	}
+	if (MatchingSecIndices.IsEmpty())
+	{
+		return TEXT("LOD1Proxy=SKIP(NoMatchingSec)");
+	}
+
+	const double StartSec = FPlatformTime::Seconds();
+	const ClothingMeshUtils::ClothMeshDesc SourceDesc(PhysMesh.Vertices, PhysMesh.Indices);
+	const FPointWeightMap* MaxDistMap = PhysMesh.FindWeightMap(EWeightMapTargetCommon::MaxDistance);
+
+	int32 TotalMappedVerts = 0, TotalSeamVerts = 0, TotalClamped = 0;
+	float WorstP95 = 0.0f, WorstMax = 0.0f;
+
+	for (int32 L1SecIdx : MatchingSecIndices)
+	{
+		FSkelMeshRenderSection& L1Sec = LOD1.RenderSections[L1SecIdx];
+		L1Sec.ClothingData = LOD0Sec.ClothingData;
+		L1Sec.CorrespondClothAssetIndex = LOD0Sec.CorrespondClothAssetIndex;
+
+		const uint32 BaseVert = L1Sec.BaseVertexIndex;
+		const uint32 NumVerts = L1Sec.NumVertices;
+		if (NumVerts == 0 || L1Sec.NumTriangles == 0) { continue; }
+
+		TArray<FVector3f> RenderPos, RenderNorm, RenderTan;
+		RenderPos.SetNumUninitialized(NumVerts);
+		RenderNorm.SetNumUninitialized(NumVerts);
+		RenderTan.SetNumUninitialized(NumVerts);
+		TArray<uint8> RenderIsSeam;
+		RenderIsSeam.Init(0, NumVerts);
+
+		for (uint32 LocalIdx = 0; LocalIdx < NumVerts; ++LocalIdx)
+		{
+			const uint32 GIdx = BaseVert + LocalIdx;
+			const FVector3f P = (GIdx < TotalVBVerts) ? PosVB.VertexPosition(GIdx) : FVector3f::ZeroVector;
+			const FVector4f NZ4 = (GIdx < StaticVB.GetNumVertices()) ? StaticVB.VertexTangentZ(GIdx) : FVector4f(0, 0, 1, 1);
+			const FVector4f TX4 = (GIdx < StaticVB.GetNumVertices()) ? StaticVB.VertexTangentX(GIdx) : FVector4f(1, 0, 0, 1);
+			RenderPos[LocalIdx] = P;
+			RenderNorm[LocalIdx] = FVector3f(NZ4.X, NZ4.Y, NZ4.Z).GetSafeNormal();
+			RenderTan[LocalIdx] = FVector3f(TX4.X, TX4.Y, TX4.Z).GetSafeNormal();
+
+			// Pin LOD 1 waist/collar seam vertices rigidly so coarser LOD 1 edges never tear from the rigid torso
+			if (RigidSampleCount > 0)
+			{
+				const FIntVector C(FMath::FloorToInt(P.X), FMath::FloorToInt(P.Y), FMath::FloorToInt(P.Z));
+				bool bHitRigid = false;
+				for (int32 dx = -1; dx <= 1 && !bHitRigid; ++dx)
+				{
+					for (int32 dy = -1; dy <= 1 && !bHitRigid; ++dy)
+					{
+						for (int32 dz = -1; dz <= 1 && !bHitRigid; ++dz)
+						{
+							if (const TArray<MurimClothProxyBuilder::FTorsoRigidSample>* Cell = RigidGrid.Find(C + FIntVector(dx, dy, dz)))
+							{
+								for (const MurimClothProxyBuilder::FTorsoRigidSample& S : *Cell)
+								{
+									if (FVector3f::DistSquared(P, S.Pos) <= 1.44f) { bHitRigid = true; break; }
+								}
+							}
+						}
+					}
+				}
+				if (bHitRigid || (SeamState.SeamMatchedCount > 0 && P.Z >= SeamState.MaxSeamZ - 0.8f))
+				{
+					RenderIsSeam[LocalIdx] = 1;
+				}
+			}
+		}
+
+		TArray<uint32> LocalIndices;
+		LocalIndices.Reserve(L1Sec.NumTriangles * 3);
+		for (uint32 t = 0; t < L1Sec.NumTriangles; ++t)
+		{
+			const uint32 G0 = IndexBuf->Get(L1Sec.BaseIndex + t * 3 + 0);
+			const uint32 G1 = IndexBuf->Get(L1Sec.BaseIndex + t * 3 + 1);
+			const uint32 G2 = IndexBuf->Get(L1Sec.BaseIndex + t * 3 + 2);
+			if (G0 < BaseVert || G1 < BaseVert || G2 < BaseVert) { continue; }
+			const uint32 L0 = G0 - BaseVert, L1 = G1 - BaseVert, L2 = G2 - BaseVert;
+			if (L0 >= NumVerts || L1 >= NumVerts || L2 >= NumVerts) { continue; }
+			LocalIndices.Add(L0); LocalIndices.Add(L1); LocalIndices.Add(L2);
+		}
+
+		ClothingMeshUtils::ClothMeshDesc TargetDesc(RenderPos, RenderNorm, RenderTan, LocalIndices);
+		TArray<FMeshToMeshVertData> NewMap;
+		ClothingMeshUtils::GenerateMeshToMeshVertData(NewMap, TargetDesc, SourceDesc, MaxDistMap, true, false, 0.0f);
+		if (NewMap.Num() != (int32)NumVerts) { continue; }
+
+		TArray<float> AbsDists;
+		AbsDists.Reserve(NumVerts);
+		for (int32 LocalIdx = 0; LocalIdx < NewMap.Num(); ++LocalIdx)
+		{
+			FMeshToMeshVertData& MD = NewMap[LocalIdx];
+			if (RenderIsSeam[LocalIdx] != 0)
+			{
+				MD.SourceMeshVertIndices[3] = 0xFFFF;
+				++TotalSeamVerts;
+			}
+			else if (MD.SourceMeshVertIndices[3] < 0xFFFF)
+			{
+				const float MaxAbsBary = FMath::Max3(
+					FMath::Abs(MD.PositionBaryCoordsAndDist.X),
+					FMath::Abs(MD.PositionBaryCoordsAndDist.Y),
+					FMath::Abs(MD.PositionBaryCoordsAndDist.Z));
+				if (MaxAbsBary > 1.35f || FMath::Abs(MD.PositionBaryCoordsAndDist.W) > 3.5f)
+				{
+					auto ClampBary = [](FVector4f& V, float MaxDistCm)
+					{
+						float X = FMath::Clamp(V.X, 0.0f, 1.0f), Y = FMath::Clamp(V.Y, 0.0f, 1.0f), Z = FMath::Clamp(V.Z, 0.0f, 1.0f);
+						const float S = X + Y + Z;
+						if (S > 1e-4f) { X /= S; Y /= S; Z /= S; } else { X = 1.0f; Y = 0.0f; Z = 0.0f; }
+						V.X = X; V.Y = Y; V.Z = Z; V.W = FMath::Clamp(V.W, -MaxDistCm, MaxDistCm);
+					};
+					ClampBary(MD.PositionBaryCoordsAndDist, 1.5f);
+					ClampBary(MD.NormalBaryCoordsAndDist, 1.5f);
+					ClampBary(MD.TangentBaryCoordsAndDist, 1.5f);
+					++TotalClamped;
+				}
+			}
+			AbsDists.Add(FMath::Abs(MD.PositionBaryCoordsAndDist.W));
+		}
+		AbsDists.Sort();
+		if (!AbsDists.IsEmpty())
+		{
+			WorstP95 = FMath::Max(WorstP95, AbsDists[FMath::Clamp((int32)(AbsDists.Num() * 0.95f), 0, AbsDists.Num() - 1)]);
+			WorstMax = FMath::Max(WorstMax, AbsDists.Last());
+		}
+		TotalMappedVerts += (int32)NumVerts;
+		OutPendingLod1Mappings.Add({ L1SecIdx, MoveTemp(NewMap) });
+	}
+
+	const double MapMs = (FPlatformTime::Seconds() - StartSec) * 1000.0;
+	return FString::Printf(TEXT("LOD1Proxy=ON(secs=%d verts=%d seam=%d clamped=%d map=%.1fms distP95=%.2fcm max=%.2fcm)"),
+		MatchingSecIndices.Num(), TotalMappedVerts, TotalSeamVerts, TotalClamped, MapMs, WorstP95, WorstMax);
+}
+
 bool UMurimMutableTestLibrary::SyncClothToReshapedMutableMesh(USkeletalMeshComponent* SkeletalMeshComponent)
 {
 	using namespace MurimClothReshape;
@@ -94,6 +309,7 @@ bool UMurimMutableTestLibrary::SyncClothToReshapedMutableMesh(USkeletalMeshCompo
 
 	bool bAnyUpdated = false;
 	TArray<TPair<int32, TArray<FMeshToMeshVertData>>> PendingSectionMappings;
+	TArray<TPair<int32, TArray<FMeshToMeshVertData>>> PendingLod1Mappings;
 
 	for (int32 SecIdx = 0; SecIdx < LOD0.RenderSections.Num(); ++SecIdx)
 	{
@@ -226,6 +442,22 @@ bool UMurimMutableTestLibrary::SyncClothToReshapedMutableMesh(USkeletalMeshCompo
 		const FString ProxyDiag = bBuiltFromProxy
 			? GenerateAndSanitizeProxyMapping(PhysMesh, Sec, SecIdx, CVars.bUseProxySimMesh, ProxyRes, UnmappedRenderVerts, PendingSectionMappings)
 			: TEXT("");
+		const int32 PrevLod1Pending = PendingLod1Mappings.Num();
+		const FString Lod1ProxyDiag = (bBuiltFromProxy && RenderData->LODRenderData.IsValidIndex(1))
+			? BuildLod1ClothMappingForProxy(
+				SkelMesh, RenderData->LODRenderData[1], Sec, PhysMesh, RigidGrid, RigidSampleCount,
+				MinSkirtZ, MaxSkirtZ, SeamState, PendingLod1Mappings)
+			: TEXT("");
+		if (PendingLod1Mappings.Num() > PrevLod1Pending)
+		{
+			if (ClothAsset->LodMap.Num() < 2)
+			{
+				const int32 PrevNum = ClothAsset->LodMap.Num();
+				ClothAsset->LodMap.SetNum(2);
+				for (int32 k = PrevNum; k < 2; ++k) { ClothAsset->LodMap[k] = INDEX_NONE; }
+			}
+			ClothAsset->LodMap[1] = Sec.ClothingData.AssetLodIndex;
+		}
 
 		if (IConsoleVariable* LegacyEvolCVar = IConsoleManager::Get().FindConsoleVariable(TEXT("p.ChaosCloth.UseLegacyEvolution")))
 		{
@@ -265,11 +497,12 @@ bool UMurimMutableTestLibrary::SyncClothToReshapedMutableMesh(USkeletalMeshCompo
 		else { ClothAsset->PhysicsAsset = nullptr; }
 
 		UE_LOG(LogMurimClothReshape, Display,
-			TEXT("SyncClothToReshapedMutableMesh: '%s' Type=%s Preset=%s SelfCol=%d Wind=%.2f verts=%d/%d fixed=%d (seam=%d/%d bnd=%d) unmapped=%d Z=[%.1f..%.1f] | %s | Bones=[%s] | Capsules=%s [%s]"),
+			TEXT("SyncClothToReshapedMutableMesh: '%s' Type=%s Preset=%s SelfCol=%d Wind=%.2f verts=%d/%d fixed=%d (seam=%d/%d bnd=%d) unmapped=%d Z=[%.1f..%.1f] | %s | %s | Bones=[%s] | Capsules=%s [%s]"),
 			*ClothAsset->GetName(), GarmentTypeToString(GarmentType), GetFabricPresetValues(FabricPreset).Name,
 			bEnableSelfCol ? 1 : 0, CVars.WindScale, UpdatedVerts, NumSimVerts, PhysMesh.NumFixedVerts,
 			SeamState.SeamMatchedCount, SeamState.TotalSeamPinned, SeamState.NumBoundaryVerts,
 			UnmappedRenderVerts, MinSkirtZ, MaxSkirtZ, ProxyDiag.IsEmpty() ? TEXT("Proxy=OFF") : *ProxyDiag,
+			Lod1ProxyDiag.IsEmpty() ? TEXT("LOD1Proxy=OFF") : *Lod1ProxyDiag,
 			*BoneDiag, CVars.bCapsulesEnabled ? TEXT("ON") : TEXT("OFF"), *CapDiag);
 		bAnyUpdated = true;
 	}
@@ -277,6 +510,10 @@ bool UMurimMutableTestLibrary::SyncClothToReshapedMutableMesh(USkeletalMeshCompo
 	if (!PendingSectionMappings.IsEmpty())
 	{
 		UploadRebuiltClothVertexBuffer(SkeletalMeshComponent, LOD0, PendingSectionMappings);
+	}
+	if (!PendingLod1Mappings.IsEmpty() && RenderData->LODRenderData.IsValidIndex(1))
+	{
+		UploadRebuiltClothVertexBuffer(SkeletalMeshComponent, RenderData->LODRenderData[1], PendingLod1Mappings);
 	}
 	if (bAnyUpdated) { SkeletalMeshComponent->RecreateClothingActors(); }
 	return bAnyUpdated;

@@ -187,10 +187,11 @@ UCustomizableObject* UMurimMutableTestLibrary::BuildAndCompileMurimCrimsonCO(
 		if (FStructProperty* InnerStruct = CastField<FStructProperty>(LodInfoProp->Inner))
 		{
 			FScriptArrayHelper LodHelper(LodInfoProp, LodInfoProp->ContainerPtrToValuePtr<void>(ObjMake));
-			if (LodHelper.Num() < 3) { LodHelper.Resize(3); }
+			if (LodHelper.Num() < 4) { LodHelper.Resize(4); }
 			if (FBoolProperty* CpuProp = FindFProperty<FBoolProperty>(InnerStruct->Struct, TEXT("bAllowCPUAccess")))
 			{
 				CpuProp->SetPropertyValue_InContainer(LodHelper.GetRawPtr(0), true);
+				CpuProp->SetPropertyValue_InContainer(LodHelper.GetRawPtr(1), true);
 			}
 			FPropertyChangedEvent Evt(LodInfoProp);
 			ObjMake->PostEditChangeProperty(Evt);
