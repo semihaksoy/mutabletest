@@ -3,8 +3,8 @@
 Single-source architecture constitution for AI agents and developers working in `MutableSample` (UE 5.9 Mutable + Chaos Cloth + Blender 5.2 + Pipeline Hub). Zero dependency on external `C:\Projects\MurimSim` paths.
 
 ## 1. Domain Boundaries (Single Source of Truth)
-- **Blender 5.2 (`RawAssets/` + `Pipeline/scripts/blender/`):** Geometry, topology, rigging/weights, UVs, texture baking, 3-ch RGB TintMask, Male→Female transfer, BVH 5-ray cone RemoveMesh masks, haircard rig/export, offline mesh QA. **NEVER** author character randomization, skin aging, or runtime look-dev in Blender.
-- **Unreal Engine 5.9 (`Content/MurimSim/` + `Source/MutableSample/`):** Mutable CustomizableObjects & Child-COs, Chaos Cloth physics & capsules, KawaiiPhysics hair, C++ NPC randomization, aging/complexion/makeup look-dev, runtime Lobby WebUI, live PIE 3D QA.
+- **Blender 5.2 (`RawAssets/` + `Pipeline/scripts/blender/`):** Geometry, topology, rigging/weights, UVs, texture baking, 3-ch RGB TintMask, Male→Female transfer, watertight 3D `SM_ClipVol_*` clip volumes (LOD 0–3 `ClipWithMesh`), haircard rig/export, offline mesh QA. **NEVER** author character randomization, skin aging, or runtime look-dev in Blender.
+- **Unreal Engine 5.9 (`Content/MurimSim/` + `Source/MutableSample/`):** Mutable CustomizableObjects & Child-COs, 4-LOD isometric character architecture (`LOD 0–3`), Chaos Cloth (`700v` QEM proxy on `LOD 0` & `LOD 1`), KawaiiPhysics (`LOD 0` & `LOD 1`), C++ NPC randomization, aging/complexion/makeup look-dev, runtime Lobby WebUI, live PIE 3D QA.
 - **Pipeline Hub (`Pipeline/hub/`):** Manifests, live file watcher, STALE/PASS tracking, whitelisted Blender & UE5 MCP job execution.
 - **Read-Only Templates:** NEVER overwrite or strip `RawAssets/02_Templates/*.blend`.
 
@@ -38,7 +38,7 @@ Use the **5 canonical outfit slot tokens** everywhere (`Head`, `Torso`, `Hands`,
 | Master Blender Assembly | `<set_snake>_<m\|f>.blend` (in `source/`) | `wudang_jade_m.blend` |
 | Stage-A Bake / High-Poly (Archive) | `<Set>_<Slot>_baked.blend` (`source/bake/`) · `<Set>_<Slot>_highpoly.glb` (`source/raw/`) | `WudangJade_Feet_baked.blend` |
 | Exported Outfit Mesh (FBX / `.uasset`) | `SK_<M\|F>_<Slot>_<Set>` | `SK_M_Feet_WudangJade` |
-| Exported BVH Mask (FBX / `.uasset`) | `SK_Mask_<Set>_Under<Slot>_<M\|F>` | `SK_Mask_WudangJade_UnderFeet_M` |
+| Exported 3D Clip Volume (LOD 0–3, FBX / `.uasset`) | `SM_ClipVol_<Set>_Under<Slot>_<M\|F>` *(replaces legacy LOD0-only `SK_Mask_*`)* | `SM_ClipVol_WudangJade_UnderFeet_M` |
 | PBR & RGB Dye Textures (PNG / `.uasset`) | `T_<Set>_<Slot>_<BC\|N\|ORM\|TintMask>` | `T_WudangJade_Torso_TintMask.png` |
 | Outfit Material / Instance | `M_MurimOutfit_PBR` · `MI_<Set>_<Slot>` | `MI_WudangJade_Torso` |
 | Child CustomizableObject | `CO_<Set>_<M\|F>` | `CO_WudangJade_M` |
@@ -60,7 +60,13 @@ Use the **5 canonical outfit slot tokens** everywhere (`Head`, `Torso`, `Hands`,
   - **Two-Tier Atlas & 2× SSAA Policy:**
     - *Existing Epic MetaHuman Grooms:* Keep per-style UV layouts; apply non-destructive UE `MaxTextureSize` caps (UE performs SSAA downsampling from 4K source and strips source data at Cook so shipped builds stay lean).
     - *New Custom Murim Grooms:* MUST map haircards onto shared **Master Strand Atlases** (`T_MurimHair_Master_*` 2K / `T_MurimFacial_Master_*` 1K), baked at **2× SSAA** in `RawAssets/` and externally Lanczos-downscaled to target LOD0 resolution before UE5 import so neither Cooked builds nor Editor `Content/` bloat.
+- **4-LOD Isometric Character, ClipWithMesh & LOD 1 Cloth Architecture (Verified Live):**
+  - **Isometric `ScreenSize` Ladder (`NumLODs = 4`):** `LOD 0 = 1.00 (0–4.5 m)` → `LOD 1 = 0.52 (4.5–9 m)` → `LOD 2 = 0.28 (9–14 m)` → `LOD 3 = 0.16 (14 m+)`.
+  - **3-Tier Skin & Groom Shaders + Culling:** Skin `M_MurimChar_Skin` (LOD 0–1, `bIsHeadSurface`) → `M_MurimChar_Skin_LOD_Far` (LOD 2, `DefaultLit`, `BrowLOD2` mask) → `M_MurimChar_Skin_LOD3_Crowd` (LOD 3, 2–3 tex); Groom `Marschner+PDO` (LOD 0) → `Marschner NoPDO` (LOD 1, cull `Teeth`/`Eyelashes`) → `M_Murim_Hair_LOD_Far` (LOD 2–3, cull `ScalpRoot`/`Eyebrows`/`Mustache` at LOD 2 & `Eyes` at LOD 3). Keep `bSyncAttachParentLOD = false`, NEVER auto-decimate haircard grooms, NEVER drop `M_MurimChar_Teeth` SSS at LOD 0, and keep `M_MurimOutfit_PBR` unified across LOD 0–3 (`0 NoMipmaps`, `0 NeverStream`).
+  - **LOD 0–3 Body Masking (`SM_ClipVol_*` + `ClipWithMesh`):** Watertight 3D volumes (`0` boundary / `0` non-manifold edges) targeting `RequiredTags = ("BaseBodySkin")` on `BodySkin` sections ONLY (never `HeadSkin`) — supersedes `RemoveMesh` (breaks on LOD 1–3) and `ClipWithUVMask` (clamps MetaHuman Body UDIM 1002).
+  - **LOD 0 & LOD 1 Shared 700v Chaos Cloth Proxy (`MaxClothLOD = 1`):** Requires `CONodeSkeletalMeshObjectMake_0.LODInfo[0..1].bAllowCPUAccess = True`, `LODMaterialMap` resolution, and `ClothAsset->LodMap[1]`; LOD 2 & LOD 3 run skinned (`0.00 ms` CPU).
+  - **Project Skills (`.agents/skills/`):** `murim-char-clothing-fit`, `murim-char-haircard`, `murim-anim-retarget-qa`, `ue5-asset-optimization`, `ue5-live-editor-visual-qa`.
 - Pipeline details: [Pipeline/AGENTS.md](Pipeline/AGENTS.md)
 - C++ details: [Source/MutableSample/AGENTS.md](Source/MutableSample/AGENTS.md)
-- Run automated standard & API gates after edits:
-  `Pipeline\.venv\Scripts\python.exe -m pytest Pipeline/hub/tests -v`
+- Run single-command verification gatekeeper after edits (`--fast` default, `--build` + C++, `--live` + UE 5.9 MCP):
+  `Pipeline\.venv\Scripts\python.exe Pipeline/verify.py`

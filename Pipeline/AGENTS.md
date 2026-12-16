@@ -14,11 +14,13 @@ Read this file first before touching any Pipeline or Hub code. Zero dependency o
 ```text
 Pipeline/
 ├── pipeline_config.json        # Relative roots + Blender/UE5/MCP tool paths
+├── verify.py                   # Single-command verification gatekeeper (--fast / --build / --live)
 ├── start_hub.bat               # Double-click launcher (127.0.0.1:8787)
 ├── manifests/<kind>/<id>.json  # Asset manifests (outfits/, grooms/, animations/)
 ├── scripts/
 │   ├── blender/                # Modular headless Blender 5.2 workers (every file <= 350 lines)
-│   │   ├── generate_body_remove_masks.py  + masks/{bvh_raycast, fbx_export}.py
+│   │   ├── generate_clip_volumes.py       # Watertight 3D SM_ClipVol_* generator for LOD 0-3 ClipWithMesh
+│   │   ├── generate_body_remove_masks.py  + masks/{bvh_raycast, fbx_export}.py (legacy LOD0 BVH masks)
 │   │   ├── generate_dye_tintmask.py       # 3-ch RGB TintMask generator (standalone or Blender)
 │   │   ├── transfer_male_to_female.py     + transfer/{transfer_ops, visual_qa}.py
 │   │   ├── align_tripo_hair_mold.py       + hair_mold/{alignment, conformance, scalp_holes, qa_metrics, render_views}.py
@@ -35,6 +37,7 @@ Pipeline/
 │   │   ├── run_groom_fit_audit.py         + {groom_audit_ue_ops, groom_audit_contact_sheet}.py (Hybrid 3D + visual Groom QA)
 │   │   ├── check_groom_material_parity.py # Automated 79-MI Marschner shader & ScalpRoot parity gate
 │   │   ├── check_groom_texture_budget.py  # Automated LOD0 Groom MaxTextureSize & sRGB budget gate (2048/1024/512)
+│   │   ├── generate_4lod_summary.py       + lod_summary_render.py (Live PIE 4-LOD telemetry & master infographic)
 │   │   └── run_hair_runtime_qa_gate.py    # Live hairline & headgear-hide QA
 │   └── cascadeur/              # Mocap / Cascadeur batch helpers
 └── hub/
@@ -58,8 +61,11 @@ Pipeline/
 ```
 
 ## Quick Commands
+- **Single-Command Verify Gatekeeper:** `Pipeline\.venv\Scripts\python.exe Pipeline/verify.py` *(add `--build` for Win64 Unity C++, `--live` for UE 5.9 MCP checks)*
 - **Start Hub:** `Pipeline\start_hub.bat` (serves `http://127.0.0.1:8787`)
 - **Run Hub Tests:** `Pipeline\.venv\Scripts\python.exe -m pytest Pipeline/hub/tests -v`
+- **Build Watertight 3D Clip Volumes (LOD 0–3):** `blender --background --python-exit-code 1 --python Pipeline/scripts/blender/generate_clip_volumes.py -- --set <SetName>`
+- **Generate Live 4-LOD Master Summary Infographic:** `Pipeline\.venv\Scripts\python.exe Pipeline/scripts/ue5/generate_4lod_summary.py --outfit <SetName>`
 - **Register Child-CO (Dry-Run):** `Pipeline\.venv\Scripts\python.exe Pipeline/scripts/ue5/register_outfit_child_co.py --asset-id ronin --dry-run`
 - **Generate Masks:** `blender --background <set.blend> --python Pipeline/scripts/blender/generate_body_remove_masks.py -- ...`
 - **48-Scenario Mask QA:** `Pipeline\.venv\Scripts\python.exe Pipeline/scripts/ue5/run_mask_hole_anim_qa_gate.py --outfit CrimsonAssassin`
