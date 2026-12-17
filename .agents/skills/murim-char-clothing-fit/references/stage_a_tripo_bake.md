@@ -5,6 +5,18 @@ Set-agnostic raw-space asset preparation pipeline executed **strictly BEFORE Met
 
 > **Mandatory Controls:** Always get **explicit user approval before every credit-spending Tripo MCP call**, never log signed URLs/grants/keys, and **NEVER rubber-stamp a green automated `PASS` without an adversarial 1:1 visual critique (`read_file`)** comparing `Raw / HP` vs. `Processed LP` across every panel!
 
+### Stage-A Certified Gate Chain (`HARD BLOCK` — Zero Skipped Steps)
+Every Stage-A transition MUST pass its 1-call certified gate in `murim_auto_tailor.stage_a_gates` (`pass == True`, `blocking_reasons == []`, verified via `verify_stage_a_certificate` / `verify_preuv_pass_certificate` + `read_file` on EVERY generated sheet) BEFORE advancing to the next step:
+
+| Step | Mandatory 1-Call Gate (`from murim_auto_tailor.stage_a_gates import ...`) | Certificate & Visual Sign-Off Required Before Next Step |
+| :--- | :--- | :--- |
+| **Stage 0** | `run_stage0_plates_gate(plates, out_dir, prefix)` | `stage_0_plates_cert.json` + `stage0_plates_audit.png` (`left <-`, `right ->`, `height_drift <= 3%`, `border_white >= 99%`) |
+| **Step 1A (HP)** | `run_step1a_hp_gate(hp_obj, out_dir, prefix, slot=..., cap_trash_ratio=...)` | `stage_1a_hp_cert.json` (SHA-256) + `stage1a_hp_audit.png` (4-view Clay + Cutaway + Backface-Red; zero closed top cap, `islands = 1`, `face_limit`) |
+| **Step 1B (LP)** | `run_universal_preuv_gate(...)` + `export_verified_preuv_fbx(...)` | `preuv_pass_cert.json` (SHA-256) + MatCap/Wireframe/Hotspots/Pinch/`rim_backface_audit` + explicit user approval before UV credits |
+| **Step 2 (UV)** | `run_step2_uv_gate(lp_uv, lp_clean, out_dir, prefix)` | `stage_2_uv_cert.json` (SHA-256) + `stage2_uv_audit.png` (`0.000 mm` drift, `>= 99%` quads, `cov >= 62%`, `ovl <= 0.1%`, `0` flips/smears) |
+| **Step 3 (PBR)** | `run_step3_pbr_gate(lp_pbr, lp_uv, out_dir, prefix)` | `stage_3_pbr_cert.json` (SHA-256) + 3 sheets (`pbr_and_unlit`, `macros_blindspots`, `rawmaps_cyanuv`) + 4-view occluded blind-spot audit |
+| **Step 4 (Bake)** | `run_step4_bake_gate(lp, hp, tex_dir, tex_prefix, qa_dir=..., require_tintmask=True)` | `stage_4_bake_cert.json` (SHA-256) + 5/5 hardened gates + `claynormal_and_pbr` & `macros_2k` + visual `TintMask` check |
+
 ---
 
 ## Step 1A — Clean Open High-Poly (`0` Credits)
@@ -17,6 +29,7 @@ Set-agnostic raw-space asset preparation pipeline executed **strictly BEFORE Met
      - **ZERO 3-Layer Z-Folds / Hollow Pocket Creases (`> 135°`):** Flatten or cut/re-bridge folded-over multi-layer pockets/pleats BEFORE UV unwrap — otherwise Chaos Cloth + 700v QEM proxy welding crushes them into jagged crumples.
      - **ZERO Hem-Tip Sliver Triangles (`height/base < 0.14`) & Clean Horizontal Waistline Cut Loop:** Clean needle-thin slivers along jagged slit tips BEFORE UV unwrap (prevents QEM proxy barycentric extrapolation spikes on morphs), ensure a smooth horizontal edge loop directly below the garment's belt/sash/waistband (`spine_01..spine_02` band, NEVER below pelvis) for `*_Cloth`, and keep natural A-line hip/thigh flare clearance (`>= 1.5–2.0 cm`).
    - **Non-Cloth Rigid/Fitted Openings → Proportion Cut + Short Rim BEFORE UV:** Any **length-limit cut** (boot shaft past `calf_l - 8 cm`, gauntlet past `lowerarm_l`, robe hem `< 12 cm` off ground) MUST be cut on **HP + LP together** BEFORE Step 2 Smart UV. Apply **`3–5 mm` inward Rim + `1–2 cm` short inner wall** ONLY on non-cloth openings (boot cuffs, glove/bracer cuffs, pant waistbands, fitted collars, hood openings — NEVER on Chaos Cloth skirts/wide sleeves!).
+3. **Mandatory Step 1A HP Gate (`HARD BLOCK` BEFORE Step 1B Remesh Credits):** Run `run_step1a_hp_gate(hp_obj, out_dir, prefix, slot=..., cap_trash_ratio=...)`, verify `stage_1a_hp_cert.json` (`pass == True`), inspect `stage1a_hp_audit.png` (`read_file`: 4-view silhouette vs. concept + Interior Cutaway + Top/Bottom Backface-Red), and get explicit user approval before spending Step 1B remesh credits.
 
 ---
 
