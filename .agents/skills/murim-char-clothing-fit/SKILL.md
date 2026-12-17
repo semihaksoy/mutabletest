@@ -41,7 +41,7 @@ Zero dependency on external `C:\Projects\MurimSim` paths. Keep all raw art, expo
 **Workspace Hygiene:**
 1. Call `get_addon_status` (once) + `get_scene_info` before live Blender edits; use headless Blender CLI (`--python-exit-code 1`) for heavy Cycles HIP GPU bakes and multi-camera renders.
 2. Never overwrite `RawAssets/02_Templates/*.blend` and never touch `RawAssets/03_Outfits/Ronin/` unless explicitly requested.
-3. Require explicit user approval before every credit-spending Tripo MCP call, and visually inspect every 1:1 audit sheet via `read_file` before presenting results.
+3. Require explicit user approval before every credit-spending Tripo MCP call, NEVER present any mesh edit/cleanup as "done" without first completing an independent multi-angle self-critique (`read_file` on True-Quad Wireframe, `3/4 Left/Right` appendage views, automatic Neon-Red Backface `rim_backface_audit` visual triage + detect-only `rim_inner_wall` scan, & calibrated Cycles MatCap) AND re-passing all post-edit garment regression/peak tests, and ALWAYS inspect post-texture **4-view occluded blind-spots** (behind cords/straps/arms/armpits/inner crotch/lapels) via oblique macros + 2D UV BaseColor crops before signing off Step 3/4 (see `references/stage_a_tripo_bake.md`).
 4. Keep every new `Pipeline/` `.py` worker `<= 350` lines (enforced by `pytest`), reading roots from `Pipeline/pipeline_config.json` and printing `PIPELINE_RESULT:<json>`.
 
 ---
@@ -69,21 +69,15 @@ Build, QA-verify, and get visual approval **ONE canonical slot at a time** (`Hea
 | **`Head`** | `<= 4,500` (`2,250`) | Bottom `~neck_01` / shoulder; under-helmet balaclava to `spine_05` | `Basis 5–8 mm` (rimmed), `Fit_OverTorso >= 20–22 mm`; rigid `head = 1.0`; `HairFull`/`UnderHat`/`HideHair`/`HideBeard` |
 | **`Feet`** | `<= 3,500` (`1,750`) | Short `foot_l + 3..6 cm` · Mid `31–34` M · Tall **`HARD MAX calf_l - 8 cm`** (`41.5` M / `39.4` F) | Tight outer **`5–8 mm`** (armor `<= 10 mm`) + `3–5 mm` rim + `1–2 cm` inner wall; preserve toe-box (`foot_l + 3% leg_h` rigid `R = 0.0`) |
 | **`Hands`** | `<= 2,500` (`1,250`) | Short wrist (`hand + 1..3 cm`) · Long bracer **`HARD MAX below lowerarm_l`** (`+8..10 cm`) | Fingers `2.3–2.6 mm` (`<= 3.7 mm`); tight forearm outer **`5–8 mm`** (armor `<= 10 mm`) + `3–5 mm` rim + `1–2 cm` inner wall |
-| **Full Set** | **`<= 35,500`** | Calibrate Tripo `quad=true` from Step 1A open HP area (`~7,300 tris/m²`, delivery `0.96` Torso / `0.82` Legs) | **Zero** body-morph shape keys (UE5 Mutable `Mesh Reshape` 3-zone `VertexColor R` + base foot lock `Z <= 9.5 cm`); `SI/NM/ZA/ngons/holes/folded/spikes/crotch_stretch = 0`, `max_inf <= 4`, `FACIAL_* = 0` |
+| **Full Set** | **`<= 35,500`** | Calibrate Tripo HD v3.5 `quad=true` from Step 1A open HP area (`~7,300 tris/m²`, delivery `0.98`); rebuild `< 1.5 cm` cords/beads as 8-sided quads in Blender (`0` credits) | **Zero** body-morph shape keys (UE5 Mutable `Mesh Reshape` 3-zone `VertexColor R` + base foot lock `Z <= 9.5 cm`); `SI/NM/ZA/ngons/holes/folded/spikes/crotch_stretch = 0`, `max_inf <= 4`, `FACIAL_* = 0` |
 
 ---
 
 ## 4. Verified UE 5.9 Mutable 4-LOD Masking & Cloth Invariants (CRITICAL)
 
-1. **LOD 0–3 Body Masking = 3D Watertight `SM_ClipVol_*` + `ClipWithMesh` (NEVER `RemoveMesh` or `ClipWithUVMask` for Multi-LOD):**
-   - `UCONodeRemoveMesh` uses `1e-5f * bbox_len` exact vertex matching and **ALWAYS fails on quadric-decimated LOD 1/2/3** (causing severe thigh/shoulder/boot poke-through!).
-   - `UCustomizableObjectNodeModifierClipWithUVMask` clamps `Coords.X` to `[0, 1]` (zero wrapping) and **produces 0% coverage on MetaHuman Body UDIM 1002 (`u ∈ [1.0, 2.0]`)**.
-   - **Canonical Fix:** Build 6 mathematically watertight 3D clip volumes in Blender 5.2 (`Solidify ±0.8–1.1 cm → Voxel Remesh → Manifold Decimate`, `0` boundary / `0` non-manifold edges, `3.4K–5.1K` tris), import as `SM_ClipVol_<Set>_Under{Torso,Legs,Feet}_{M,F}`, tag ONLY `BodySkin` sections (`LOD 0/1`, `LOD 2`, `LOD 3`) with `("BaseBody", "BaseBodySkin")` (never `HeadSkin`!), and wire `UCONodeClipMeshWithMesh` / `UCustomizableObjectNodeModifierClipWithMesh` (`RequiredTags = ("BaseBodySkin")`). Eliminates 100% of LOD 1–3 poke-through and cuts clothed LOD 1–3 tris by **24–39%**.
-2. **LOD 0 & LOD 1 700v Chaos Cloth Proxy (`MaxClothLOD = 1`):**
-   - `Source/MutableSample/Mutable/MurimMutableClothReshapeSync.cpp` (`BuildLod1ClothMappingForProxy`) maps LOD 1 cloth sections directly onto the **exact same single 700v QEM proxy**, resolving shifted LOD 1 material indices via `SkelMesh->GetLODInfo(LodIdx)->LODMaterialMap`, setting `ClothAsset->LodMap[1] = Sec.ClothingData.AssetLodIndex`, and uploading `LOD1.ClothVertexBuffer`.
-   - Requires `CONodeSkeletalMeshObjectMake_0.LODInfo[0..1].bAllowCPUAccess = True` in `CO_MurimBase_{Male,Female}` and `MurimMutableCOBuilder.cpp`.
-   - `UMurimClothSyncComponent` (`MaxClothLOD = 1`) keeps Chaos Cloth active on `LOD 0` & `LOD 1`, and disables it cleanly (`0.00 ms` CPU skinned) on `LOD 2` & `LOD 3`.
-3. **Async Compile & Clean CO Edits:** Always `await co_sub.compile_customizable_object(co, True)` before saving or entering PIE (`dirty = 0`). Resolve `UCustomizableObjectNodeStaticMesh` output pins dynamically (`direction == "Output"` — pin name is `"WorldGridMaterial Mesh"`, not `"Static Mesh"`).
+1. **LOD 0–3 Body Masking = Watertight 3D `SM_ClipVol_*` + `ClipWithMesh`:** NEVER rely on `RemoveMesh` (breaks on quadric-decimated LOD 1–3) or `ClipWithUVMask` (clamps MetaHuman Body UDIM 1002). Tag ONLY `BodySkin` sections (`LOD 0–3`) with `("BaseBody", "BaseBodySkin")` (never `HeadSkin`!) and wire `ClipWithMesh` (`RequiredTags = ("BaseBodySkin")`). *(Full Blender recipe & UE 5.9 proof: [references/ue5_mutable_layering.md](./references/ue5_mutable_layering.md).)*
+2. **LOD 0 & LOD 1 Shared 700v Chaos Cloth Proxy (`MaxClothLOD = 1`):** `BuildLod1ClothMappingForProxy` maps LOD 1 cloth onto the same single 700v QEM proxy (`LODInfo[0..1].bAllowCPUAccess = True`, `LODMaterialMap` lookup, `ClothAsset->LodMap[1]`); LOD 2 & LOD 3 run `0.00 ms` skinned. *(Full proxy, capsule & cloth spec: [references/qa_and_rig_gates.md](./references/qa_and_rig_gates.md).)*
+3. **Cross-Skill Contracts:** Follow global 4-LOD `ScreenSize`/shader/VRAM budgets & CO material safety in [ue5-asset-optimization](../ue5-asset-optimization/SKILL.md), and async `await` CO compile + `Lvl_MurimLobby` PIE visual verification in [ue5-live-editor-visual-qa](../ue5-live-editor-visual-qa/SKILL.md). Resolve `UCustomizableObjectNodeStaticMesh` output pins dynamically (`direction == "Output"` — pin name is `"WorldGridMaterial Mesh"`).
 
 ---
 

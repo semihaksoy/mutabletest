@@ -1,0 +1,40 @@
+{
+  "id": "default_base",
+  "name": "Default Base Linen",
+  "kind": "outfit",
+  "category": "Default Underwear / Base",
+  "description": "Default unequipped base linen set: Male & Female coarse dark-brown linen drawstring shorts (Legs, M->F transfer) and Female sleeveless oatmeal linen crossover wrap tunic (Torso). Pure skeletal skinning, 3-ch RGB dye TintMask, and LOD 0-3 3D SM_ClipVol body masking.",
+  "raw_dir_rel": "RawAssets/03_Outfits/DefaultBase",
+  "ue_content_dir_rel": "Content/MurimSim/Outfits/DefaultBase",
+  "genders": {
+    "male": {
+      "enabled": true,
+      "blend_rel": "source/default_base_m.blend",
+      "body_obj": "SK_Male_MH_Body",
+      "slot_objs": {
+        "legs": "SK_M_Legs_DefaultBase"
+      },
+      "mask_names": {
+        "legs": "SM_ClipVol_DefaultBase_UnderLegs_M"
+      },
+      "ue_co_asset": "/Game/MurimSim/Mutable/CO_MurimBase_Male"
+    },
+    "female": {
+      "enabled": true,
+      "blend_rel": "source/default_base_f.blend",
+      "body_obj": "SK_Female_MH_Body",
+      "slot_objs": {
+        "torso": "SK_F_Torso_DefaultBase",
+        "legs": "SK_F_Legs_DefaultBase"
+      },
+      "mask_names": {
+        "torso": "SM_ClipVol_DefaultBase_UnderTorso_F",
+        "legs": "SM_ClipVol_DefaultBase_UnderLegs_F"
+      },
+      "ue_co_asset": "/Game/MurimSim/Mutable/CO_MurimBase_Female"
+    }
+  },
+  "slots": ["torso", "legs"],
+  "tags": ["DefaultBase", "PureSkinned", "RGBDye", "ClipVolumes3D", "InProgress"],
+  "ue_option_name": "DefaultBase"
+}
