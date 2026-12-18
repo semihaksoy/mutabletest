@@ -47,15 +47,11 @@ Verified directly in UE 5.9 Engine C++ source and PIE tests:
 - **NEVER use a flat world-Z cut** through bloused knee pouches — use 3D `SM_ClipVol_*` volume-inside masking so overhanging folds stay intact.
 - **Limb Cut-Loops:** Slice `Legs` shins (knee→ankle) and `Torso` forearms (elbow→wrist) at **`1.2 cm`** horizontal intervals so `ClipMorphPlane` produces smooth, non-jagged cut edges.
 
-### C. UE 5.9 CO Graph, CPU Access & Material Safety Rules
+### C. UE 5.9 CO Graph, CPU Access & Export Safety Rules
 - **Neutral A-Pose & Export Hygiene:** Applied `(0,0,0)/(1,1,1)` world transform (`FBX_SCALE_NONE` on `0.01`-scale `root`). Reset **ALL `Fit_* = 0.0`** and disable **ALL `QA_Hide_*` masks** before UE 5.9 FBX export.
 - **CPU Vertex Access for LOD 0 & LOD 1 Chaos Cloth Proxy:** Keep `LODInfo = "((bAllowCPUAccess=True),(bAllowCPUAccess=True),(),())"` on `CONodeSkeletalMeshObjectMake_0` in `CO_MurimBase_{Male,Female}` and `Source/MutableSample/Mutable/MurimMutableCOBuilder.cpp` so `MurimMutableClothReshapeSync` can read reshaped `PositionVertexBuffer` on both LOD 0 and LOD 1.
-- **Unified Outfit Material (`M_MurimOutfit_PBR`):** 4 samplers with 100% mipmap streaming (`0 NoMipmaps`, `0 NeverStream`) across LOD 0–3. Do **NOT** add a separate `M_MurimOutfit_LOD3_Crowd` shader (unnecessary shader permutation / draw-call overhead).
 - **Dynamic StaticMesh Node Pin Discovery:** On `UCustomizableObjectNodeStaticMesh`, the mesh output pin is named `"WorldGridMaterial Mesh"` (not `"Static Mesh"`). Always resolve it dynamically from `ni.pins` where `direction == "Output"`.
-- **No Deprecated CO Pins & No Destructive Material Wipes:**
-  - Never swap `Material` in-place on an existing `CONodeSkeletalMeshSection` if parameters changed (leaves `"Node contains deprecated pins"` warnings). Delete the old node via `co_sub.remove_nodes(co, [name])` and spawn a fresh `UCONodeSkeletalMeshSection` directly with the target MI.
-  - NEVER call `delete_all_material_expressions` on a master material already referenced by CO sections (orphans Mutable parameter GUIDs). Edit in-place or author a new master material asset.
-- **Async Compile Mandatory:** `co_sub.compile_customizable_object(co, True)` is asynchronous — ALWAYS `await` completion before saving assets (`dirty = 0`) or entering PIE.
+- **Material, Deprecated-Pin & Async Compile Gates:** Keep unified `M_MurimOutfit_PBR` across LOD 0–3, spawn fresh `UCONodeSkeletalMeshSection` nodes via `co_sub.remove_nodes(co, [name])` instead of in-place Material swaps, and never `delete_all_material_expressions` on CO-referenced master materials ([ue5-asset-optimization](../../ue5-asset-optimization/SKILL.md)). Always `await` CO compilation before saving or entering PIE ([ue5-live-editor-visual-qa](../../ue5-live-editor-visual-qa/SKILL.md)).
 
 ---
 

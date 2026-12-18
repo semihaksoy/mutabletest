@@ -1,5 +1,5 @@
-"""Watertight 3D Clip Volume (SM_ClipVol_*) Generator for UE 5.9 LOD 0-3 ClipWithMesh (Blender 5.2).
-Exports: main, build_clip_volume
+"""Watertight 3D Clip Volume (SM_ClipVol_*) Generator & Rim-Inset Gate for UE 5.9 LOD 0-3 ClipWithMesh (Blender 5.2).
+Exports: main, build_clip_volume, audit_clip_volume_rim_margin
 """
 from __future__ import annotations
 
@@ -139,6 +139,91 @@ def build_clip_volume(
     }
 
 
+def audit_clip_volume_rim_margin(
+    clipvol_fbx: Path,
+    garment_fbx: Path,
+    min_inset_cm: float = 3.0,
+) -> dict[str, Any]:
+    """Verify watertight SM_ClipVol_* stays >= min_inset_cm inside every open garment boundary rim (zero sliver holes)."""
+    import bmesh
+    import bpy
+    from mathutils import Vector, kdtree
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.fbx(filepath=str(clipvol_fbx))
+    cv_objs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    if not cv_objs:
+        return {"pass": False, "error": f"No mesh in {clipvol_fbx}"}
+    bm_c = bmesh.new()
+    bm_c.from_mesh(cv_objs[0].data)
+    bm_c.transform(cv_objs[0].matrix_world)
+    bnd_e = sum(1 for e in bm_c.edges if e.is_boundary)
+    nm_e = sum(1 for e in bm_c.edges if not e.is_manifold)
+    cv_pts = [v.co.copy() for v in bm_c.verts]
+    bm_c.free()
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.fbx(filepath=str(garment_fbx))
+    g_objs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    if not g_objs:
+        return {"pass": False, "error": f"No mesh in {garment_fbx}"}
+    bm_g = bmesh.new()
+    bm_g.from_mesh(g_objs[0].data)
+    bm_g.transform(g_objs[0].matrix_world)
+    # Group open boundary loops and measure per-loop closest distance from ClipVol
+    visited: set[int] = set()
+    loops_info: list[dict[str, Any]] = []
+    bm_g.edges.ensure_lookup_table()
+    kd_cv = kdtree.KDTree(len(cv_pts))
+    for i, p in enumerate(cv_pts):
+        kd_cv.insert(p, i)
+    kd_cv.balance()
+
+    cv_zmin = min(p.z for p in cv_pts)
+    cv_zmax = max(p.z for p in cv_pts)
+    unit_to_cm = 1.0 if (cv_zmax - cv_zmin) > 10.0 else 100.0
+
+    for e in bm_g.edges:
+        if not e.is_boundary or e.index in visited:
+            continue
+        stack, lp_verts = [e], []
+        visited.add(e.index)
+        while stack:
+            cur = stack.pop()
+            for v in cur.verts:
+                lp_verts.append(v.co.copy())
+                for le in v.link_edges:
+                    if le.is_boundary and le.index not in visited:
+                        visited.add(le.index)
+                        stack.append(le)
+        if len(lp_verts) < 6:
+            continue
+        dists_cm = [kd_cv.find(p)[2] * unit_to_cm for p in lp_verts]
+        mean_z = sum(p.z for p in lp_verts) / len(lp_verts) * unit_to_cm
+        loops_info.append({
+            "verts": len(lp_verts),
+            "mean_z_cm": round(mean_z, 2),
+            "min_dist_to_clipvol_cm": round(min(dists_cm), 2),
+            "p10_dist_cm": round(sorted(dists_cm)[max(0, int(0.10 * len(dists_cm)))], 2),
+        })
+    bm_g.free()
+
+    watertight = (bnd_e == 0 and nm_e == 0)
+    worst_cm = min((l["min_dist_to_clipvol_cm"] for l in loops_info), default=99.0)
+    violations = [l for l in loops_info if l["min_dist_to_clipvol_cm"] < min_inset_cm]
+    return {
+        "pass": bool(watertight and len(violations) == 0),
+        "watertight": watertight,
+        "boundary_edges": bnd_e,
+        "non_manifold_edges": nm_e,
+        "clipvol_z_cm": [round(cv_zmin * unit_to_cm, 2), round(cv_zmax * unit_to_cm, 2)],
+        "min_inset_required_cm": min_inset_cm,
+        "worst_rim_dist_cm": round(worst_cm, 2),
+        "open_loops": loops_info,
+        "violations": violations,
+    }
+
+
 def main() -> None:
     args = _parse_args()
     root, cfg = _find_project_root()
@@ -185,6 +270,14 @@ def main() -> None:
     all_ok = True
     for key, src, dst, asset_name, thick, vox, t_faces in plan:
         res = build_clip_volume(src, dst, asset_name, thick, vox, t_faces)
+        # Auto-audit rim-inset margin if matching garment FBX exists
+        slot_clean = key.split("_")[0].replace("Under", "")
+        g_tok = key.split("_")[-1]
+        g_fbx = outfit_exports / f"SK_{g_tok}_{slot_clean}_{args.set_name}.fbx"
+        if g_fbx.is_file():
+            min_in = 2.0 if slot_clean.lower() == "hands" else 3.0
+            res["rim_margin_audit"] = audit_clip_volume_rim_margin(dst, g_fbx, min_inset_cm=min_in)
+            all_ok = all_ok and res["rim_margin_audit"]["pass"]
         results[key] = res
         all_ok = all_ok and res["watertight"]
 

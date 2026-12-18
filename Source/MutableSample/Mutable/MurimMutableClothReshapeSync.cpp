@@ -395,6 +395,15 @@ bool UMurimMutableTestLibrary::SyncClothToReshapedMutableMesh(USkeletalMeshCompo
 			}
 		}
 
+		FString SectionMatName;
+		if (SkelMesh->GetMaterials().IsValidIndex(Sec.MaterialIndex) && SkelMesh->GetMaterials()[Sec.MaterialIndex].MaterialInterface)
+		{
+			SectionMatName = SkelMesh->GetMaterials()[Sec.MaterialIndex].MaterialInterface->GetName();
+		}
+		const FString AssetAndMat = ClothAsset->GetName() + TEXT("_") + SectionMatName;
+		const EMurimClothGarmentType GarmentType = ResolveGarmentType(AssetAndMat);
+		const EMurimClothFabricPreset FabricPreset = ResolveFabricPreset(AssetAndMat);
+
 		// Recompute smooth outward sim normals
 		PhysMesh.Normals.Init(FVector3f::ZeroVector, NumSimVerts);
 		for (int32 t = 0; t < PhysMesh.Indices.Num() / 3; ++t)
@@ -407,16 +416,8 @@ bool UMurimMutableTestLibrary::SyncClothToReshapedMutableMesh(USkeletalMeshCompo
 			}
 		}
 		for (FVector3f& N : PhysMesh.Normals) { N = N.GetSafeNormal(); }
-		OrientSkirtSimNormalsOutward(PhysMesh);
+		OrientSkirtSimNormalsOutward(PhysMesh, GarmentType);
 
-		FString SectionMatName;
-		if (SkelMesh->GetMaterials().IsValidIndex(Sec.MaterialIndex) && SkelMesh->GetMaterials()[Sec.MaterialIndex].MaterialInterface)
-		{
-			SectionMatName = SkelMesh->GetMaterials()[Sec.MaterialIndex].MaterialInterface->GetName();
-		}
-		const FString AssetAndMat = ClothAsset->GetName() + TEXT("_") + SectionMatName;
-		const EMurimClothGarmentType GarmentType = ResolveGarmentType(AssetAndMat);
-		const EMurimClothFabricPreset FabricPreset = ResolveFabricPreset(AssetAndMat);
 		const bool bEnableSelfCol = (CVars.SelfCollisionMode >= 0) ? (CVars.SelfCollisionMode != 0) : (GarmentType == EMurimClothGarmentType::FullCircleHanfu);
 		const float EffThickness = CVars.bUseSkinnedMeshCollider ? (CVars.bUseProxySimMesh ? 1.65f : 1.45f) : (CVars.bUseProxySimMesh ? 0.65f : 0.55f);
 
@@ -434,7 +435,7 @@ bool UMurimMutableTestLibrary::SyncClothToReshapedMutableMesh(USkeletalMeshCompo
 		for (const FVector3f& V : PhysMesh.Vertices) { MinSkirtZ = FMath::Min(MinSkirtZ, V.Z); MaxSkirtZ = FMath::Max(MaxSkirtZ, V.Z); }
 
 		ComputeSeamAndGeodesicDistances(PhysMesh, RigidGrid, RigidSampleCount, bBuiltFromProxy, MinSkirtZ, MaxSkirtZ, SeamState);
-		const FString BoneDiag = BuildClothSeamAndLegSkinning(SkelMesh, ClothAsset, PhysMesh, Sec, SkinWeightBuf, MaxSkinInf, SimToRenderVert, SeamState);
+		const FString BoneDiag = BuildClothSeamAndLegSkinning(SkelMesh, ClothAsset, PhysMesh, Sec, SkinWeightBuf, MaxSkinInf, SimToRenderVert, SeamState, GarmentType);
 
 		TArray<FVector> DynamicSkirtVerts;
 		PaintClothWeightMaps(SkelMesh, PhysMesh, GarmentType, MinSkirtZ, MaxSkirtZ, CVars.bCapsulesEnabled, CVars.bBackstopEnabled, SeamState, DynamicSkirtVerts);

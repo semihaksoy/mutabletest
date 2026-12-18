@@ -318,7 +318,8 @@ FMurimLodMaterialParityReport UMurimClothingAuditLibrary::AuditLodAndMaterialPar
 	FString LodDetailsJson = TEXT("[");
 	int32 Lod0Tris = 0;
 	int32 Lod1Tris = 0;
-	int32 HigherLodClothSections = 0;
+	int32 Lod1ClothSections = 0;
+	int32 HigherLodClothSections = 0; // LOD >= 2 only (LOD 0 & LOD 1 share 700v Chaos Cloth Proxy, MaxClothLOD = 1)
 	for (int32 LodIdx = 0; LodIdx < RenderData->LODRenderData.Num(); ++LodIdx)
 	{
 		const FSkeletalMeshLODRenderData& Lod = RenderData->LODRenderData[LodIdx];
@@ -330,11 +331,8 @@ FMurimLodMaterialParityReport UMurimClothingAuditLibrary::AuditLodAndMaterialPar
 			TotalTris += (int32)Sec.NumTriangles;
 		}
 		if (LodIdx == 0) { Report.ActiveClothLOD0Sections = ClothSecs; Lod0Tris = TotalTris; }
-		else
-		{
-			if (LodIdx == 1) { Lod1Tris = TotalTris; }
-			HigherLodClothSections += ClothSecs;
-		}
+		else if (LodIdx == 1) { Lod1Tris = TotalTris; Lod1ClothSections = ClothSecs; }
+		else { HigherLodClothSections += ClothSecs; }
 		LodDetailsJson += FString::Printf(
 			TEXT("{\"lod\": %d, \"verts\": %d, \"tris\": %d, \"sections\": %d, \"cloth_sections\": %d}%s"),
 			LodIdx, (int32)Lod.GetNumVertices(), TotalTris, Lod.RenderSections.Num(), ClothSecs,
@@ -342,6 +340,9 @@ FMurimLodMaterialParityReport UMurimClothingAuditLibrary::AuditLodAndMaterialPar
 	}
 	LodDetailsJson += TEXT("]");
 	const bool bLod0CpuAccess = RenderData->LODRenderData[0].StaticVertexBuffers.PositionVertexBuffer.GetAllowCPUAccess();
+	const bool bLod1CpuAccess = (RenderData->LODRenderData.Num() > 1)
+		? RenderData->LODRenderData[1].StaticVertexBuffers.PositionVertexBuffer.GetAllowCPUAccess()
+		: true;
 
 	// Inspect materials on LOD0 (verify TwoSided on ClothSkirt + zero invalid/null materials)
 	const TArray<FSkeletalMaterial>& Mats = SkelMesh->GetMaterials();
@@ -439,11 +440,15 @@ FMurimLodMaterialParityReport UMurimClothingAuditLibrary::AuditLodAndMaterialPar
 	}
 	if (HigherLodClothSections > 0)
 	{
-		Reasons.Add(FString::Printf(TEXT("CLOTH_ACTIVE_ON_HIGHER_LOD(%d)"), HigherLodClothSections));
+		Reasons.Add(FString::Printf(TEXT("CLOTH_ACTIVE_ON_LOD2_PLUS(%d)"), HigherLodClothSections));
 	}
 	if (bFoundClothSection && !bLod0CpuAccess)
 	{
 		Reasons.Add(TEXT("LOD0_CPU_ACCESS_DISABLED"));
+	}
+	if (Lod1ClothSections > 0 && !bLod1CpuAccess)
+	{
+		Reasons.Add(TEXT("LOD1_CPU_ACCESS_DISABLED"));
 	}
 	if (Report.InvalidMaterialCount > 0)
 	{

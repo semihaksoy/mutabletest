@@ -45,8 +45,16 @@ FMurimClothing3DAuditReport UMurimClothingAuditLibrary::AuditLiveSkeletalMesh3D(
 		return Report;
 	}
 
-	const FSkeletalMeshLODRenderData& LOD0 = RenderData->LODRenderData[0];
-	const FSkinWeightVertexBuffer* SkinWeightBuf = SkelComp->GetSkinWeightBuffer(0);
+	int32 ActiveLodIdx = (SkelComp->GetForcedLOD() > 0)
+		? FMath::Clamp(SkelComp->GetForcedLOD() - 1, 0, RenderData->LODRenderData.Num() - 1)
+		: 0;
+	if (!RenderData->LODRenderData[ActiveLodIdx].StaticVertexBuffers.PositionVertexBuffer.GetAllowCPUAccess()
+		|| !SkelComp->GetSkinWeightBuffer(ActiveLodIdx))
+	{
+		ActiveLodIdx = 0;
+	}
+	const FSkeletalMeshLODRenderData& LOD0 = RenderData->LODRenderData[ActiveLodIdx];
+	const FSkinWeightVertexBuffer* SkinWeightBuf = SkelComp->GetSkinWeightBuffer(ActiveLodIdx);
 	const FRawStaticIndexBuffer16or32Interface* IndexBuf = LOD0.MultiSizeIndexContainer.IsIndexBufferValid()
 		? LOD0.MultiSizeIndexContainer.GetIndexBuffer()
 		: nullptr;

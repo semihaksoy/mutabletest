@@ -12,12 +12,19 @@
 #include "EngineUtils.h"
 #include "FileHelpers.h"
 #include "HAL/FileManager.h"
+#include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "MuCO/CustomizableObject.h"
 #include "MuCO/CustomizableObjectInstance.h"
 #include "MuCO/CustomizableSkeletalComponent.h"
+
+static TAutoConsoleVariable<FString> CVarMurimAutomationTestOutfit(
+	TEXT("murim.AutomationTestOutfit"),
+	TEXT("CrimsonAssassin"),
+	TEXT("Target outfit option name for MurimSim.Character.Clothing3DAudit.FullMatrix."));
 
 namespace MurimAutomationInternal
 {
@@ -77,10 +84,30 @@ namespace MurimAutomationInternal
 		return false;
 	}
 
+	static void SetSlotOptionSafe(UCustomizableObjectInstance* COI, const FString& ParamName, const FString& DesiredOpt)
+	{
+		if (!COI) { return; }
+		const UCustomizableObject* CO = COI->GetCustomizableObject();
+		if (CO && CO->ContainsParameter(ParamName))
+		{
+			const int32 N = CO->GetEnumParameterNumValues(ParamName);
+			for (int32 i = 0; i < N; ++i)
+			{
+				if (CO->GetEnumParameterValue(ParamName, i).Equals(DesiredOpt, ESearchCase::IgnoreCase))
+				{
+					COI->SetEnumParameterSelectedOption(ParamName, CO->GetEnumParameterValue(ParamName, i));
+					return;
+				}
+			}
+			COI->SetEnumParameterSelectedOption(ParamName, TEXT("None"));
+		}
+	}
+
 	static void ApplyScenarioOutfitAndMorphs(
 		UWorld* PIEWorld,
 		UCustomizableSkeletalComponent* MutComp,
-		const FMurimAuditScenario& Scen)
+		const FMurimAuditScenario& Scen,
+		const FString& OutfitName)
 	{
 		if (!MutComp)
 		{
@@ -97,12 +124,12 @@ namespace MurimAutomationInternal
 		}
 		if (UCustomizableObjectInstance* COI = MutComp->GetCustomizableObjectInstance())
 		{
-			const FString HeadOpt = Scen.TorsoOpt.Equals(TEXT("None"), ESearchCase::IgnoreCase) ? TEXT("None") : TEXT("CrimsonAssassin");
-			COI->SetEnumParameterSelectedOption(TEXT("Outfit_Head"), HeadOpt);
-			COI->SetEnumParameterSelectedOption(TEXT("Outfit_Torso"), Scen.TorsoOpt);
-			COI->SetEnumParameterSelectedOption(TEXT("Outfit_Hands"), TEXT("CrimsonAssassin"));
-			COI->SetEnumParameterSelectedOption(TEXT("Outfit_Legs"), Scen.LegsOpt);
-			COI->SetEnumParameterSelectedOption(TEXT("Outfit_Feet"), TEXT("CrimsonAssassin"));
+			const FString HeadOpt = Scen.TorsoOpt.Equals(TEXT("None"), ESearchCase::IgnoreCase) ? TEXT("None") : OutfitName;
+			SetSlotOptionSafe(COI, TEXT("Outfit_Head"), HeadOpt);
+			SetSlotOptionSafe(COI, TEXT("Outfit_Torso"), Scen.TorsoOpt);
+			SetSlotOptionSafe(COI, TEXT("Outfit_Hands"), OutfitName);
+			SetSlotOptionSafe(COI, TEXT("Outfit_Legs"), Scen.LegsOpt);
+			SetSlotOptionSafe(COI, TEXT("Outfit_Feet"), OutfitName);
 			COI->SetEnumParameterSelectedOption(TEXT("ClothingReshape"), TEXT("On"));
 
 			UMurimMutableTestLibrary::SetMurimPhysiqueOnInstance(COI, Scen.PhysiqueFat, Scen.PhysiqueMuscle, true);
@@ -112,8 +139,9 @@ namespace MurimAutomationInternal
 	class FMurimFullMatrixLatentCommand : public IAutomationLatentCommand
 	{
 	public:
-		FMurimFullMatrixLatentCommand(FAutomationTestBase* InTest)
+		FMurimFullMatrixLatentCommand(FAutomationTestBase* InTest, const FString& InOutfitName)
 			: Test(InTest)
+			, TargetOutfit(InOutfitName.IsEmpty() ? TEXT("CrimsonAssassin") : InOutfitName)
 		{
 			const FString Idle      = TEXT("/Game/MurimSim/Animations/GASP/AS_GASP_StandIdle.AS_GASP_StandIdle");
 			const FString Walk      = TEXT("/Game/MurimSim/Animations/GASP/AS_GASP_Walk.AS_GASP_Walk");
@@ -132,32 +160,34 @@ namespace MurimAutomationInternal
 			constexpr EMurimAnimationTier T1 = EMurimAnimationTier::Tier1_Core;
 			constexpr EMurimAnimationTier T2 = EMurimAnimationTier::Tier2_Dynamic;
 			constexpr EMurimAnimationTier T3 = EMurimAnimationTier::Tier3_Acrobatic;
+			const FString& O = TargetOutfit;
+			const FString NoneOpt = TEXT("None");
 
 			Scenarios = {
 				// Tier 1: Core & 5 Locked 2-Stat Physique Corners (PhysiqueFat in [0..1], 0.5 = Normal Base)
-				{ TEXT("01_APOSE_NEUTRAL"),     TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 0.0f, TEXT(""),  0.00f, 0.40f, T1 },
-				{ TEXT("02_IDLE_NEUTRAL"),      TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 0.0f, Idle,      0.20f, 0.50f, T1 },
-				{ TEXT("03_BARE_LEGS_WALK"),    TEXT("CrimsonAssassin"), TEXT("None"),             0.5f, 0.0f, Walk,      0.40f, 0.65f, T1 },
-				{ TEXT("04_FULL_NEUTRAL_WALK"), TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 0.0f, Walk,      0.40f, 0.65f, T1 },
-				{ TEXT("05_FULL_LEAN_WALK"),    TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.0f, 0.0f, Walk,      0.40f, 0.65f, T1 },
-				{ TEXT("06_FULL_HEROIC_WALK"),  TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 1.0f, Walk,      0.40f, 0.65f, T1 },
-				{ TEXT("07_FULL_FAT_WALK"),     TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  1.0f, 0.0f, Walk,      0.40f, 0.65f, T1 },
-				{ TEXT("08_FULL_BULKY_WALK"),   TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  1.0f, 1.0f, Walk,      0.40f, 0.65f, T1 },
-				{ TEXT("09_FULL_RUN"),          TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 0.0f, Run,       0.15f, 0.65f, T1 },
-				{ TEXT("10_FULL_TURN180"),      TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 0.0f, Turn180,   0.10f, 0.65f, T1 },
-				{ TEXT("11_FULL_SITBENCH"),     TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 0.0f, SitBench,  0.50f, 0.65f, T1 },
+				{ TEXT("01_APOSE_NEUTRAL"),     O,       O,       0.5f, 0.0f, TEXT(""),  0.00f, 0.40f, T1 },
+				{ TEXT("02_IDLE_NEUTRAL"),      O,       O,       0.5f, 0.0f, Idle,      0.20f, 0.50f, T1 },
+				{ TEXT("03_BARE_LEGS_WALK"),    O,       NoneOpt, 0.5f, 0.0f, Walk,      0.40f, 0.65f, T1 },
+				{ TEXT("04_FULL_NEUTRAL_WALK"), O,       O,       0.5f, 0.0f, Walk,      0.40f, 0.65f, T1 },
+				{ TEXT("05_FULL_LEAN_WALK"),    O,       O,       0.0f, 0.0f, Walk,      0.40f, 0.65f, T1 },
+				{ TEXT("06_FULL_HEROIC_WALK"),  O,       O,       0.5f, 1.0f, Walk,      0.40f, 0.65f, T1 },
+				{ TEXT("07_FULL_FAT_WALK"),     O,       O,       1.0f, 0.0f, Walk,      0.40f, 0.65f, T1 },
+				{ TEXT("08_FULL_BULKY_WALK"),   O,       O,       1.0f, 1.0f, Walk,      0.40f, 0.65f, T1 },
+				{ TEXT("09_FULL_RUN"),          O,       O,       0.5f, 0.0f, Run,       0.15f, 0.65f, T1 },
+				{ TEXT("10_FULL_TURN180"),      O,       O,       0.5f, 0.0f, Turn180,   0.10f, 0.65f, T1 },
+				{ TEXT("11_FULL_SITBENCH"),     O,       O,       0.5f, 0.0f, SitBench,  0.50f, 0.65f, T1 },
 				// Tier 2: Dynamic Combat / Parkour / ROM
-				{ TEXT("12_BARE_LEGS_RUN"),     TEXT("CrimsonAssassin"), TEXT("None"),             0.5f, 0.0f, Run,       0.15f, 0.65f, T2 },
-				{ TEXT("13_FULL_SPRINT"),       TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 1.0f, Sprint,    0.10f, 0.65f, T2 },
-				{ TEXT("14_FULL_CROUCHWALK"),   TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 0.0f, Crouch,    0.20f, 0.65f, T2 },
-				{ TEXT("15_FULL_KATANA_COMBO"), TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 1.0f, Katana,    0.35f, 0.70f, T2 },
-				{ TEXT("16_FULL_SLIDE_SPLIT"),  TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 0.0f, Slide,     0.30f, 0.65f, T2 },
-				{ TEXT("17_FULL_CLIMB_HIGH"),   TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 1.0f, ClimbHigh, 0.40f, 0.70f, T2 },
-				{ TEXT("18_SHIRTLESS_RUN"),     TEXT("None"),            TEXT("CrimsonAssassin"),  0.5f, 1.0f, Run,       0.15f, 0.65f, T2 },
+				{ TEXT("12_BARE_LEGS_RUN"),     O,       NoneOpt, 0.5f, 0.0f, Run,       0.15f, 0.65f, T2 },
+				{ TEXT("13_FULL_SPRINT"),       O,       O,       0.5f, 1.0f, Sprint,    0.10f, 0.65f, T2 },
+				{ TEXT("14_FULL_CROUCHWALK"),   O,       O,       0.5f, 0.0f, Crouch,    0.20f, 0.65f, T2 },
+				{ TEXT("15_FULL_KATANA_COMBO"), O,       O,       0.5f, 1.0f, Katana,    0.35f, 0.70f, T2 },
+				{ TEXT("16_FULL_SLIDE_SPLIT"),  O,       O,       0.5f, 0.0f, Slide,     0.30f, 0.65f, T2 },
+				{ TEXT("17_FULL_CLIMB_HIGH"),   O,       O,       0.5f, 1.0f, ClimbHigh, 0.40f, 0.70f, T2 },
+				{ TEXT("18_SHIRTLESS_RUN"),     NoneOpt, O,       0.5f, 1.0f, Run,       0.15f, 0.65f, T2 },
 				// Tier 3: Extreme Acrobatics
-				{ TEXT("19_FULL_HURDLE"),       TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 0.0f, Hurdle,    0.30f, 0.70f, T3 },
-				{ TEXT("20_FULL_JUMPROLL"),     TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 0.0f, JumpRoll,  0.40f, 0.70f, T3 },
-				{ TEXT("21_FULL_GROUND_GETUP"), TEXT("CrimsonAssassin"), TEXT("CrimsonAssassin"),  0.5f, 0.0f, GetUp,     0.80f, 0.70f, T3 }
+				{ TEXT("19_FULL_HURDLE"),       O,       O,       0.5f, 0.0f, Hurdle,    0.30f, 0.70f, T3 },
+				{ TEXT("20_FULL_JUMPROLL"),     O,       O,       0.5f, 0.0f, JumpRoll,  0.40f, 0.70f, T3 },
+				{ TEXT("21_FULL_GROUND_GETUP"), O,       O,       0.5f, 0.0f, GetUp,     0.80f, 0.70f, T3 }
 			};
 		}
 
@@ -235,7 +265,7 @@ namespace MurimAutomationInternal
 
 				const FMurimAuditScenario& Scen = Scenarios[ScenarioIdx];
 				UMurimClothingAuditLibrary::ClearAuditDebugMarkers(PIEWorld);
-				ApplyScenarioOutfitAndMorphs(PIEWorld, MutC, Scen);
+				ApplyScenarioOutfitAndMorphs(PIEWorld, MutC, Scen, TargetOutfit);
 				PhaseStartTime = Now;
 				Phase = EPhase::WaitMutable;
 				return false;
@@ -324,6 +354,7 @@ namespace MurimAutomationInternal
 		};
 
 		FAutomationTestBase* Test = nullptr;
+		FString TargetOutfit;
 		TArray<FMurimAuditScenario> Scenarios;
 		TArray<FString> ScenarioJsonEntries;
 		int32 ScenarioIdx = 0;
@@ -378,7 +409,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FMurimClothingFullMatrixAuditTest::RunTest(const FString& Parameters)
 {
-	ADD_LATENT_AUTOMATION_COMMAND(MurimAutomationInternal::FMurimFullMatrixLatentCommand(this));
+	const FString Outfit = Parameters.IsEmpty() ? CVarMurimAutomationTestOutfit.GetValueOnGameThread() : Parameters;
+	ADD_LATENT_AUTOMATION_COMMAND(MurimAutomationInternal::FMurimFullMatrixLatentCommand(this, Outfit));
 	return true;
 }
 

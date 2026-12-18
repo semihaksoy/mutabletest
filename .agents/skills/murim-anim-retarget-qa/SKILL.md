@@ -56,12 +56,10 @@ Every animation entering `Content/MurimSim/Animations/` in `MutableSample` MUST 
    - `UMurimClothSyncComponent` auto-detects start-to-end bone discontinuity (`> 5 cm` or `> 15°`):
      - **Seamless loops** (`StandIdle`, `Walk`, `Run`, `Sprint`, `CrouchWalk`, `SitBench`, `Slide`, `ClimbHigh`): NEVER reset Chaos Cloth on loop wrap.
      - **Discontinuous clips** (`Turn180`, `JumpRoll`, `Hurdle`, `KatanaCombo`, `GetUp`): proactively wrap-reset Chaos Cloth once before loop wrap so skirts never explode.
-   - Chaos Cloth runs via the **shared 700v QEM proxy on BOTH `LOD 0` and `LOD 1`** (`MaxClothLOD = 1`), and switches cleanly to `0.00 ms` skinned deformation on `LOD 2` & `LOD 3`.
-2. **Mutable Transient Mesh KawaiiPhysics Re-Bind:**
-   - Every Mutable customization update drops `PostProcessAnimBlueprint` on transient `Body_N` meshes; `UMurimClothSyncComponent::EnsureHairKawaiiPostProcess()` automatically re-binds `/Game/MurimSim/Characters/Base/ABP_MurimHair_KawaiiPostProcess` (`LODThreshold = 1`, `TeleportRotationThreshold = 90°`) so hair/beard physics remains active on `LOD 0` & `LOD 1`.
-3. **Driving Animations in `Lvl_MurimLobby` PIE (CRITICAL UE 5.9 Pitfall):**
-   - `EnsureStudioAnimationIntact` in `MurimLobbyWebUI_CameraAndAnim.cpp` overrides raw `body.play_animation(...)` calls!
-   - ALWAYS drive playback, clip selection, and frame scrubbing through **`MurimLobbyUIBridge`** (`SelectAnimation`, `ScrubAnimation`, `SetPhysique`) when running live PIE QA or capturing screenshots.
+   - *(For LOD 0/1 700v Chaos Cloth Proxy & `MaxClothLOD = 1` details see [murim-char-clothing-fit](../murim-char-clothing-fit/SKILL.md) and [ue5-asset-optimization](../ue5-asset-optimization/SKILL.md).)*
+2. **Hair Physics & Lobby PIE Driving (Cross-Skill Contracts):**
+   - Mutable updates drop `PostProcessAnimBlueprint` on transient `Body_N` meshes — `EnsureHairKawaiiPostProcess()` re-binds `ABP_MurimHair_KawaiiPostProcess` *(details: [murim-char-haircard](../murim-char-haircard/SKILL.md))*.
+   - **NEVER** call raw `body.play_animation(...)` in `Lvl_MurimLobby` PIE (overridden by `EnsureStudioAnimationIntact`) — always drive clip selection, scrubbing, and physique through **`MurimLobbyUIBridge`** *(full PIE & camera rules: [ue5-live-editor-visual-qa](../ue5-live-editor-visual-qa/SKILL.md))*.
 
 ---
 

@@ -40,6 +40,26 @@ Companion reference to [../SKILL.md](../SKILL.md) (`murim-char-haircard`).
 | **Headless Blender BVH audit reporting false `0` overlaps on hidden grooms** | Hidden child hair under `0.01`-scale `root` keeps stale Identity `ob.matrix_world` | Transform hidden child hair coordinates using `arm.matrix_world` (`0.01` scale), never `ob.matrix_world`. |
 | **Collapsed `(0,0)` accessory UV, `ScalpRoot` OOB UV, or stray loose verts** | Procedural tie rings missing unwrap or spherical wrap exceeding `[0,1]` | `rig_and_export_haircards_ue59.py` clamps `ScalpRoot` UV to `[0.005, 0.995] × [0.05, 0.88]`, PCA-unwraps collapsed `M_Acc_*` UVs, and purges loose verts. |
 | **`LOD 1` hair failing Gate 5 (arch facets `>18°`) or Gate 6 (inverted flow)** | Aggressive decimation flattening tight ponytail arches | NEVER auto-decimate! Use `row_keep_ratio = 0.72`, `prune_flyaway_frac = 0.0`, `min_rows = 5`, `width_boost = 0.06` + `ScalpRoot` decimate (`LOD 1 <= 8.5K`, `10/10 PASS`). |
+| **Stray horizontal side spikes poking past temples/ears (`FRONT` view)** | `free_bang` skull-detachment kept active past orbital eye zone (`\|x\| >= 5.6 cm`) or outward radial wave on outer side cards | Scope `free_bang` strictly to the orbital eye box (`\|x\| < 5.6 cm, y < -5.2 cm, z < z_top - 5.2 cm`) so temple cards wrap the curved skull, and keep outer-side 3D waves strictly tangential. |
+| **Bare pale skin triangle above/in front of ear (`SIDE` view)** | `side_sweep` stops too high above ear helix without dedicated pre-auricular sideburn locks | Add pre-auricular sideburn locks (`a_abs ≈ 1.16–1.33`, flowing straight down `dy=0.08, dz=-0.995` at `>= 3 mm` ahead of ear cartilage) + lower over-ear `side_sweep` (`el_base ≈ 0.62–0.63`) with gentle `ear_lift` (`y > -3.6 cm`). |
+| **Hair looks straight/flat despite wave parameters** | `wave_amp` divided by `n_int` during stepping or washed out by post-generation Laplacian smoothing | Apply coherent neighbor-phased 3D S-wave **after** spine smoothing, paired with rounded `╭ ╮` curtain root-arch lift. |
+| **`gate9` `SHINGLE_RING_SURFACE_PIERCE` or `gate8` `UV_FLIP` on multi-layer short cuts** | Upper shingle card tips diving below lower shingle roots, or Layer 1/2 tips below the `10 mm` descending-V vote threshold | Enforce monotonic roof-tile loft (`r_h = max(r_h, lofts[0] + 0.0003 * t)`), gentle Layer 1/2 tip rise (`+3.2 / +5.2 mm`), and 6-pass KDTree coplanar deconfliction. |
+| **`gate10` `UV_ASPECT_STRETCH > 3.6×` on `8×4` atlases (`SideSweptFringe`, `BobCurly`)** | Sampling full `0.125` cell width on a `v_span = 0.24` row stretches elongated card UVs | Tightly ink-crop each UV cell to `u_span ≈ 0.092–0.105` around actual strand pixels (`uv_aspect_stretch_p90 <= 2.9 <= 3.60`). |
+| **Pink eyes, blocky lashes, or purple missing textures in `.blend` previews** | Template eye/lash/occlusion slots lack preview shaders and stale relative texture links are broken | Assign temporary clay eye + `Transparent BSDF` to `lash/edge/saliva/lacrimal/occlusion/tear` during preview renders (restored post-render), and wire local `textures/*.png` BEFORE saving `.blend`. |
+| **`audit_haircards_aaa_gate.py` CLI argument error** | Passing nonexistent `--hair` or `--out-json` flags | Always invoke with `--object <MeshName> --json <OutJson> --render-dir <Dir> --strict`. |
+
+---
+
+## 2.5 Mandatory Pre-Presentation Hair Visual Self-Critique Red-List (Before Stage 3.5)
+
+Passing `audit_haircards_aaa_gate.py` (`10/10 PASS`) is **necessary but NOT sufficient** to show renders to the user. Before presenting ANY Blender haircard preview for Stage 3.5 sign-off, open the original concept reference and all 4 full-res renders (`FRONT`, `3/4`, `SIDE`, `BACK`) via `read_file` and ruthlessly audit every item below — fix any failure in Blender and re-pass `10/10` QA **before** showing the user:
+
+1. **Outer Silhouette & Side Spikes (`FRONT` / `3/4`):** Zero stray straight/pointed cards poking horizontally out past the temples, cheeks, or ears; outer contour wraps smoothly around the skull.
+2. **Pre-Auricular, Over-Ear & Nape Skin Coverage (`SIDE` / `BACK`):** Zero pale bare-skin triangles above/in front of the ear, zero bald gaps behind the ear or along the tapered nape, and zero cards piercing ear cartilage.
+3. **Parting Line, Forehead Hairline & Crown Density (`FRONT` / `3/4`):** No bald parting slit, no floating forehead bar, natural tapered wispy tips, and full crown silhouette without flat spots or "Megamind" high hairline.
+4. **Reference Wave, Volume & Flow Parity (All 4 Angles):** Compare strand wave character (`1A/2B/3A`), curtain arch (`╭ ╮`), length landmarks (brow/eye/ear/nape), and overall silhouette directly against the concept turnaround — reject if noticeably flatter, thinner, or boxier than the reference.
+5. **Floating / Detached Cards & Z-Fighting:** Zero detached hover strands, zero dark card-intersection flicker, and smooth shingle layering from crown to tips.
+6. **Preview Material Honesty:** Neutral clay head/eyes (zero pink eyes or blocky eyelash cards), Velvet-Silk specularity (zero silver/plastic sheen), and live viewport textures wired inside the saved `.blend`.
 
 ---
 

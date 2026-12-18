@@ -62,6 +62,23 @@ def _make_skel_task(fbx_path, dest_path, asset_name):
     task.options = opts
     return task
 
+def _make_static_task(fbx_path, dest_path, asset_name):
+    task = unreal.AssetImportTask()
+    task.filename = fbx_path
+    task.destination_path = dest_path
+    task.destination_name = asset_name
+    task.replace_existing = True
+    task.automated = True
+    task.save = True
+    opts = unreal.FbxImportUI()
+    opts.set_editor_property("import_mesh", True)
+    opts.set_editor_property("import_textures", False)
+    opts.set_editor_property("import_materials", False)
+    opts.set_editor_property("import_as_skeletal", False)
+    opts.set_editor_property("mesh_type_to_import", unreal.FBXImportType.FBXIT_STATIC_MESH)
+    task.options = opts
+    return task
+
 def _make_tex_task(tex_path, dest_path, asset_name):
     task = unreal.AssetImportTask()
     task.filename = tex_path
@@ -82,6 +99,9 @@ for gkey, gplan in PLAN["genders"].items():
         mesh_targets.append((item["dest_path"], item["asset_name"]))
     for item in gplan["masks"]:
         import_tasks.append(_make_skel_task(item["src"], item["dest_path"], item["asset_name"]))
+        mask_targets.append((item["dest_path"], item["asset_name"]))
+    for item in gplan.get("clip_volumes", []):
+        import_tasks.append(_make_static_task(item["src"], item["dest_path"], item["asset_name"]))
         mask_targets.append((item["dest_path"], item["asset_name"]))
 
 for item in PLAN["textures"]:
@@ -192,10 +212,12 @@ def build_registration_plan(root: Path, cfg: dict[str, Any], manifest: dict[str,
 
     exports_dir = raw_dir / "exports"
     masks_dir = exports_dir / "Masks"
+    clipvol_dir = exports_dir / "ClipVolumes"
     tex_dir = raw_dir / "textures"
 
     all_fbxs = sorted(exports_dir.glob("*.fbx")) if exports_dir.is_dir() else []
     all_masks = sorted(masks_dir.glob("*.fbx")) if masks_dir.is_dir() else []
+    all_clipvols = sorted(clipvol_dir.glob("*.fbx")) if clipvol_dir.is_dir() else []
 
     genders_plan: dict[str, Any] = {}
     for gkey, prefix, default_parent in (
@@ -218,9 +240,16 @@ def build_registration_plan(root: Path, cfg: dict[str, Any], manifest: dict[str,
             if (gkey == "female" and f.stem.upper().endswith("_F"))
             or (gkey == "male" and not f.stem.upper().endswith("_F"))
         ]
+        g_clipvols = [
+            {"src": str(f), "dest_path": f"{ue_pkg_root}/Masks/ClipVolumes", "asset_name": f.stem}
+            for f in all_clipvols
+            if (gkey == "female" and f.stem.upper().endswith("_F"))
+            or (gkey == "male" and not f.stem.upper().endswith("_F"))
+        ]
         genders_plan[gkey] = {
             "meshes": g_meshes,
             "masks": g_masks,
+            "clip_volumes": g_clipvols,
             "parent_co": gcfg.get("ue_co_asset") or default_parent,
             "child_co_pkg": f"{ue_pkg_root}/Mutable",
             "child_co_name": f"CO_{opt_name}_{'M' if gkey == 'male' else 'F'}",

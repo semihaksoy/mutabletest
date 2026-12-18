@@ -201,16 +201,18 @@ namespace MurimClothReshape
 		ChaosCfg->MaxAngularAcceleration = 6000.f;
 	}
 
-	int32 OrientSkirtSimNormalsOutward(FClothPhysicalMeshData& PhysMesh)
+	int32 OrientSkirtSimNormalsOutward(FClothPhysicalMeshData& PhysMesh, EMurimClothGarmentType GarmentType)
 	{
+		if (GarmentType == EMurimClothGarmentType::WideSleeves) { return 0; }
 		const int32 NumVerts = PhysMesh.Vertices.Num();
 		if (PhysMesh.Normals.Num() != NumVerts) { return 0; }
 		int32 FlippedCount = 0;
+		const bool bSplitLegCylinders = (GarmentType != EMurimClothGarmentType::Cloak);
 		for (int32 i = 0; i < NumVerts; ++i)
 		{
 			const FVector3f& P = PhysMesh.Vertices[i];
 			FVector3f AxisCenter(0.0f, 0.0f, P.Z);
-			if (P.Z < 78.0f)
+			if (bSplitLegCylinders && P.Z < 78.0f)
 			{
 				if (P.X > 6.0f)       { AxisCenter.X = 9.5f; }
 				else if (P.X < -6.0f) { AxisCenter.X = -9.5f; }

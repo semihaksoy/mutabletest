@@ -1,43 +1,31 @@
 ---
 name: ue5-live-editor-visual-qa
 description: >-
-  Repeatable Live Interactive UE 5.9 Studio Lobby (Lvl_MurimLobby) & PIE Visual QA Protocol
-  for MutableSample characters, 4-LOD chains (LOD 0-3), 3D ClipWithMesh body masking, LOD 0/1
-  700v Chaos Cloth Proxy, Hybrid Groom Fit, and look-dev parity. Covers Editor MCP lifecycle,
-  async CO compile gates, MurimLobbyUIBridge driving, CameraActor_0 framing, Studio lighting
-  honesty, and a strict Red-List visual defect checklist. Use whenever visually verifying any
-  character, outfit, groom, material, LOD, or UI change in UE 5.9 PIE.
+  Repeatable Live UE 5.9 Editor/MCP Lifecycle & Studio Lobby (Lvl_MurimLobby) PIE Visual QA
+  Protocol for MutableSample. Covers headless-to-interactive Editor handoff, async CO compile
+  gates, MurimLobbyUIBridge state driving, CameraActor_0 framing, Rotator keyword args,
+  Studio lighting honesty, unified live QA runners, and the 10-Point Character Visual Red-List.
+  Use whenever starting/stopping UE 5.9 Editor for MCP/PIE or visually verifying any character,
+  outfit, groom, material, LOD, animation, or UI change in UE 5.9 PIE.
 ---
 
-# UE 5.9 Live-Editor & Studio Lobby Visual QA Protocol (`MutableSample`)
+# UE 5.9 Live Editor Lifecycle & Studio Lobby Visual QA Protocol (`MutableSample`)
 
-Always verify visual fidelity inside the **live interactive Unreal Engine 5.9 Editor (`Lvl_MurimLobby` PIE)** — full Lumen GI, VSM shadows, TSR, ACES tone-mapping, live Mutable composition, live Chaos Cloth, and live KawaiiPhysics — rather than trusting headless metrics alone.
-
-> **Workspace Constraints:**
-> - **NEVER** invoke the `browser` subagent or control the user's screen/browser UI. Use `unreal-mcp` (`http://127.0.0.1:8000/mcp`), Python scripts via `Pipeline\.venv\Scripts\python.exe`, and `read_file` on captured PNGs.
-> - Zero `C:\Projects\MurimSim` paths — everything runs cleanly inside `MutableSample`.
+Always verify visual fidelity inside the **live interactive Unreal Engine 5.9 Editor (`Lvl_MurimLobby` PIE)** — full Lumen GI, VSM shadows, TSR, ACES tone-mapping, live Mutable composition, live Chaos Cloth, and live KawaiiPhysics — via `unreal-mcp` (`http://127.0.0.1:8000/mcp`), `Pipeline\.venv\Scripts\python.exe`, and `read_file` on captured PNGs.
 
 ---
 
 ## 1. Clean Headless ↔ Interactive UE 5.9 Editor Lifecycle
 
-1. **Before C++ Edits or `Build.bat`:**
-   - **Close `UnrealEditor.exe` cleanly** (never rely on Live Coding `.patch_*.dll` for permanent C++ changes!).
-   - Verify no orphan `UnrealEditor.exe` locks DLLs (`Get-Process UnrealEditor -ErrorAction SilentlyContinue`), then compile cleanly with Unity build:
-     ```powershell
-     & "C:\Program Files\Epic Games\UE_5.9\Engine\Build\BatchFiles\Build.bat" `
-       MutableSampleEditor Win64 Development `
-       -Project="C:\Users\semih\OneDrive\Belgeler\Unreal Projects\MutableSample\MutableSample.uproject" `
-       -WaitMutex -FromMsBuild -DisableAdaptiveUnity
-     ```
+1. **C++ Build Handoff:** Close `UnrealEditor.exe` cleanly before compiling (never rely on Live Coding `.patch_*.dll`), then run `Pipeline\.venv\Scripts\python.exe Pipeline/verify.py --build` *(full `Build.bat` command & C++ layout: [Source/MutableSample/AGENTS.md](../../../Source/MutableSample/AGENTS.md))*.
 2. **Launching Interactive UE 5.9 Editor with Built-in MCP:**
-   - Launch `UnrealEditor.exe` pointing at `MutableSample.uproject` with `-ModelContextProtocolStartServer -ModelContextProtocolPort=8000`.
+   - Launch `UnrealEditor.exe` (path from `Pipeline/pipeline_config.json`) pointing at `MutableSample.uproject` with `-ModelContextProtocolStartServer -ModelContextProtocolPort=8000`.
    - Wait for `http://127.0.0.1:8000/mcp` to respond and asset registry / shader compilation to drain before entering PIE (`AssetRegistry.wait_for_completion()`).
 3. **Async CO Compilation Gate (CRITICAL):**
    - `co_sub.compile_customizable_object(co, True)` is **asynchronous**!
    - ALWAYS `await` compile completion before saving packages (`dirty = 0`) or entering PIE — otherwise PIE renders stale CO data or crashes on mid-compile meshes.
 4. **Before Committing / Closing Session:**
-   - Save all modified packages (`dirty = 0`), exit PIE cleanly, and close `UnrealEditor.exe` (`exit code 0`) before running final git checks or `Build.bat`.
+   - Save all modified packages (`dirty = 0`), exit PIE cleanly, and close `UnrealEditor.exe` (`exit code 0`) before running final git checks or `--build`.
 
 ---
 
@@ -79,24 +67,24 @@ $py = "Pipeline\.venv\Scripts\python.exe"
 & $py Pipeline/scripts/ue5/run_groom_fit_audit.py
 & $py Pipeline/scripts/ue5/run_hair_runtime_qa_gate.py
 
-# 4. Outfit 48-Scenario Mask-Hole & 22-Scenario Chaos Cloth / A-Pose Cyan QA:
+# 4. Outfit 48-Scenario Mask-Hole & Live Dynamic Chaos Cloth (Male/Female + ForcedLOD=1 + Cross-Set) QA:
 & $py Pipeline/scripts/ue5/run_mask_hole_anim_qa_gate.py --outfit CrimsonAssassin
-& $py Pipeline/scripts/ue5/run_cpp_clothing_audit_ue5.py
+& $py Pipeline/scripts/ue5/run_cpp_clothing_audit_ue5.py --outfit CrimsonAssassin --gender both
 ```
 
 ---
 
 ## 4. Mandatory 10-Point Character Red-List Checklist (Inspect Every PNG via `read_file`)
 
-Reject and fix immediately if ANY of the following appear in live PIE captures:
+Reject and fix via the owning skill immediately if ANY of the following appear in live PIE captures:
 
-1. **LOD 1–3 Clothed Skin Poke-Through:** Any bare shoulder, thigh, waist, modesty-short, shin, or boot skin poking through outfits in A-Pose, Run, CrouchWalk, or Titan Heavy (`0.95/0.95`) → verify watertight `SM_ClipVol_*` + `("BaseBody","BaseBodySkin")` tag + `ClipWithMesh`.
-2. **LOD 1+ Disappearing Grooms:** Any Hair, Beard, Mustache, or Eyebrow vanishing prematurely at LOD 1 → verify `bSyncAttachParentLOD = false` and groom LOD 0/1/2 existence (`130/130`).
-3. **LOD 0/1/2/3 Color or Gloss Pop:** Black hair shifting grey/glossy at LOD 2 (`M_Murim_Hair_LOD_Far`), skin becoming overly shiny/plastic at LOD 2–3 (`M_MurimChar_Skin_LOD_Far` / `LOD3_Crowd`), or abrupt eyebrow disappearance at LOD 2 (`T_MH_Head_BrowLOD2_RGBA`).
-4. **LOD 1 Chaos Cloth Misbinding or Freeze:** White-shin / warped-boot artifact (raw `MaterialIndex` not resolved through `LODMaterialMap`), or stiff frozen skirt at LOD 1 (`ClothAsset->LodMap[1]` missing or `bAllowCPUAccess` false on `LODInfo[1]`).
-5. **A-Pose Capsule Penetration or Cloth Explosion:** Any red capsule overlap on A-Pose Cyan Gate (`redUpper > 0`), seam split at waistline, or needle spikes on Titan Heavy morphs.
-6. **Floating Haircard Roots / Bald Scalp Patches:** Confirmed visually on Neutral Studio Contact Sheets across `Base`, `SubId_Mix`, `Heavy_Wide`, `Gaunt_Narrow` (fix via `seat_haircards_to_head.py`; NEVER prune from 3D numbers alone!).
-7. **Z-Fighting, Inverted Normals or Open Seam Slivers:** Coplanar inner/outer cloth flicker, dark inside-out cuffs, or bare-skin slivers under bloused cuffs/waistbands from low/bottom-up angles.
-8. **Texture Mipmap / Streaming Violations:** Any `NoMipmaps = True` or `NeverStream = True` on character/groom/outfit textures, or any groom exceeding `2048/1024/512`.
-9. **CO Graph Warnings or Unsaved State:** Any `"Node contains deprecated pins"` warning on `CO_MurimBase_{Male,Female}`, or `dirty != 0` packages left unsaved.
+1. **LOD 1–3 Clothed Skin Poke-Through:** Any bare shoulder, thigh, waist, modesty-short, shin, or boot skin poking through outfits in A-Pose, Run, CrouchWalk, or Titan Heavy (`0.95/0.95`) → fix via [murim-char-clothing-fit](../murim-char-clothing-fit/SKILL.md) (`SM_ClipVol_*` + `ClipWithMesh`).
+2. **LOD 1+ Disappearing Grooms:** Any Hair, Beard, Mustache, or Eyebrow vanishing prematurely at LOD 1 → fix via [murim-char-haircard](../murim-char-haircard/SKILL.md) (`bSyncAttachParentLOD = false`, LOD 0/1/2 parity).
+3. **LOD 0/1/2/3 Color or Gloss Pop:** Black hair shifting grey/glossy at LOD 2, skin becoming shiny/plastic at LOD 2–3, or abrupt eyebrow disappearance at LOD 2 → fix via [ue5-asset-optimization](../ue5-asset-optimization/SKILL.md) (3-tier Skin/Groom shaders & `BrowLOD2`).
+4. **LOD 1 Chaos Cloth Misbinding or Freeze:** White-shin / warped-boot artifact or stiff frozen skirt at LOD 1 → fix via [murim-char-clothing-fit/references/qa_and_rig_gates.md](../murim-char-clothing-fit/references/qa_and_rig_gates.md) (`LODMaterialMap`, `ClothAsset->LodMap[1]`, `LODInfo[1].bAllowCPUAccess`).
+5. **A-Pose Capsule Penetration or Cloth Explosion:** Any red capsule overlap on A-Pose Cyan Gate (`redUpper > 0`), seam split at waistline, or needle spikes on Titan Heavy morphs → fix via [murim-char-clothing-fit](../murim-char-clothing-fit/SKILL.md) (or [murim-anim-retarget-qa](../murim-anim-retarget-qa/SKILL.md) on loop wrap).
+6. **Floating Haircard Roots / Bald Scalp Patches:** Confirmed visually on Neutral Studio Contact Sheets across `Base`, `SubId_Mix`, `Heavy_Wide`, `Gaunt_Narrow` (NEVER prune from 3D numbers alone!) → fix via [murim-char-haircard](../murim-char-haircard/SKILL.md) (`seat_haircards_to_head.py`).
+7. **Z-Fighting, Inverted Normals or Open Seam Slivers:** Coplanar inner/outer cloth flicker, dark inside-out cuffs, or bare-skin slivers under bloused cuffs/waistbands from low/bottom-up angles → fix via [murim-char-clothing-fit](../murim-char-clothing-fit/SKILL.md).
+8. **Texture Mipmap / Streaming Violations:** Any `NoMipmaps = True` or `NeverStream = True`, or any groom exceeding LOD 0 caps → fix via [ue5-asset-optimization](../ue5-asset-optimization/SKILL.md).
+9. **CO Graph Warnings or Unsaved State:** Any `"Node contains deprecated pins"` warning on `CO_MurimBase_{Male,Female}`, or `dirty != 0` packages left unsaved → fix via [ue5-asset-optimization](../ue5-asset-optimization/SKILL.md) & §1.3 above.
 10. **Framing / Evidence Integrity:** Never sign off from an angled pedestal edge, tiny unreadable thumbnail, or single static A-Pose when motion/LOD behavior changed — always produce clear multi-LOD / animated comparison proof sheets (e.g., `Pipeline/qa/groom_fit/`).

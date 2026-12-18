@@ -39,8 +39,27 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--out-dir", required=True)
     p.add_argument("--qa-dir", required=True)
     p.add_argument("--no-tail-bones", action="store_true")
+    p.add_argument("--lod1-row-keep", type=float, default=0.72)
+    p.add_argument("--export-lod2", action="store_true")
+    p.add_argument("--lod2-row-keep", type=float, default=0.30)
+    p.add_argument("--lod2-prune", type=float, default=0.26)
+    p.add_argument("--lod2-width-boost", type=float, default=0.14)
     p.add_argument("--save-blend", action="store_true")
     return p.parse_args(argv)
+
+
+def _strip_unused_material_slots(me: bpy.types.Mesh) -> None:
+    used = sorted({int(p.material_index) for p in me.polygons})
+    if len(used) == len(me.materials):
+        return
+    old_mats = list(me.materials)
+    remap = {old_i: new_i for new_i, old_i in enumerate(used)}
+    for p in me.polygons:
+        p.material_index = remap[int(p.material_index)]
+    me.materials.clear()
+    for old_i in used:
+        me.materials.append(old_mats[old_i])
+    me.update()
 
 
 def main() -> None:
@@ -48,7 +67,7 @@ def main() -> None:
     args = parse_args()
     from hair_mold import alignment as mth
     from mh_qa.haircard_lod_generator import generate_strip_aware_lod
-    out_dir, qa_dir = Path(args.out_dir), Path(args.qa_dir)
+    out_dir, qa_dir = Path(args.out_dir).resolve(), Path(args.qa_dir).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     qa_dir.mkdir(parents=True, exist_ok=True)
 
@@ -73,7 +92,7 @@ def main() -> None:
         for o in list(old_c.objects):
             bpy.data.objects.remove(o, do_unlink=True)
         bpy.data.collections.remove(old_c)
-    for nm in (args.out_name, f"{args.out_name}_LOD1"):
+    for nm in (args.out_name, f"{args.out_name}_LOD1", f"{args.out_name}_LOD2"):
         for o in list(bpy.data.objects):
             if o.name == nm or o.name.startswith(nm + "."):
                 bpy.data.objects.remove(o, do_unlink=True)
@@ -100,7 +119,7 @@ def main() -> None:
     render_deformation_stress(scene, arm, head_obj, body_obj, lod0_obj, qa_dir, mth)
 
     lod1_obj, lod1_meta = generate_strip_aware_lod(
-        lod0_obj, out_name=f"{args.out_name}_LOD1", row_keep_ratio=0.72,
+        lod0_obj, out_name=f"{args.out_name}_LOD1", row_keep_ratio=args.lod1_row_keep,
         prune_flyaway_frac=0.0, prune_inner_frac=0.0, width_boost=0.06, min_rows=5, link_to_scene=False,
     )
     exp_col.objects.link(lod1_obj)
@@ -114,26 +133,51 @@ def main() -> None:
     export_fbx(arm, lod0_obj, lod0_fbx)
     export_fbx(arm, lod1_obj, lod1_fbx)
 
+    lod2_obj, lod2_meta, rt2 = None, None, None
+    if args.export_lod2:
+        lod2_obj, lod2_meta = generate_strip_aware_lod(
+            lod0_obj, out_name=f"{args.out_name}_LOD2", row_keep_ratio=args.lod2_row_keep,
+            prune_flyaway_frac=args.lod2_prune, prune_inner_frac=0.0,
+            width_boost=args.lod2_width_boost, min_rows=3, drop_scalp=True, link_to_scene=False,
+        )
+        _strip_unused_material_slots(lod2_obj.data)
+        exp_col.objects.link(lod2_obj)
+        lod2_obj.parent, lod2_obj.parent_type = arm, "OBJECT"
+        lod2_obj.matrix_parent_inverse = Matrix.Identity(4)
+        if not any(m.type == "ARMATURE" for m in lod2_obj.modifiers):
+            lod2_obj.modifiers.new(name="Armature", type="ARMATURE").object = arm
+        lod2_fbx = out_dir / f"{args.out_name}_LOD2.fbx"
+        export_fbx(arm, lod2_obj, lod2_fbx)
+
     if args.save_blend:
         for cn in ("Stage1_Blockout", "Stage2_BaseVolume", "Grooms_Male_Hair", "Grooms_Male_Hair_LOD1", "Tripo_SculptMold", "UE59_HairCards"):
             if c := bpy.data.collections.get(cn):
                 c.hide_viewport = c.hide_render = True
         lod1_obj.hide_viewport = lod1_obj.hide_render = True
+        if lod2_obj is not None:
+            lod2_obj.hide_viewport = lod2_obj.hide_render = True
         bpy.ops.wm.save_as_mainfile(filepath=args.blend)
 
     rt0, rt1 = roundtrip_verify_fbx(lod0_fbx), roundtrip_verify_fbx(lod1_fbx)
+    if args.export_lod2:
+        rt2 = roundtrip_verify_fbx(out_dir / f"{args.out_name}_LOD2.fbx")
     report = {
         "asset_name": args.out_name,
         "elapsed_sec": round(time.perf_counter() - t0, 2),
         "added_tail_bones": added_bones,
         "morph_targets_baked": morph_cnt,
         "lod1_meta": lod1_meta,
+        "lod2_meta": lod2_meta,
         "roundtrip_lod0": rt0,
         "roundtrip_lod1": rt1,
+        "roundtrip_lod2": rt2,
     }
     rep_path = qa_dir / f"{args.out_name}_rig_export_report.json"
     rep_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
-    print("PIPELINE_RESULT:" + json.dumps({"ok": True, "stage": "hair_rig_export", "report": str(rep_path), "tris_lod0": rt0["tris"], "tris_lod1": rt1["tris"]}))
+    res = {"ok": True, "stage": "hair_rig_export", "report": str(rep_path), "tris_lod0": rt0["tris"], "tris_lod1": rt1["tris"]}
+    if rt2 is not None:
+        res["tris_lod2"] = rt2["tris"]
+    print("PIPELINE_RESULT:" + json.dumps(res))
 
 
 if __name__ == "__main__":

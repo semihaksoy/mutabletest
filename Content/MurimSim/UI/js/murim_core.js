@@ -47,6 +47,7 @@
       .replace(/^Mustache_EPIC_/i, "")
       .replace(/^Eyebrows_EPIC_/i, "")
       .replace(/^Hair_Murim_HighPonytail_01$/i, "High Ponytail")
+      .replace(/^Hair_Murim_ShortCurtain_01$/i, "Short Curtain")
       .replace(/^Hair_Murim_/i, "")
       .replace(/^Hair_MURIM_/i, "Murim Style ")
       .replace(/^Beard_MURIM_WARRIOR_/i, "Warrior Beard ")

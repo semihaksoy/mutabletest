@@ -137,6 +137,13 @@ def test_new_stage_actions_and_job_builders():
     assert c_actions["bvh_masks"] == "generate_bvh_masks"
     assert c_actions["ue_import"] == "reimport_masks_ue5"
     assert c_actions["qa_gate"] == "run_mask_qa_48"
+    assert c_actions["cloth_qa"] == "run_cloth_qa_ue5"
+
+    default_base = client.get("/api/assets/default_base").json()
+    db_stages = {s["id"]: s for s in default_base["stages"]}
+    assert db_stages["bvh_masks"]["label"] == "5. 3D ClipVol"
+    assert db_stages["bvh_masks"]["action_id"] == "generate_clip_volumes"
+    assert db_stages["bvh_masks"]["state"] == "pass"
 
     ronin = client.get("/api/assets/ronin").json()
     r_actions = {s["id"]: s["action_id"] for s in ronin["stages"]}
@@ -153,13 +160,76 @@ def test_new_stage_actions_and_job_builders():
         ("transfer_male_to_female", "ronin", {}),
         ("generate_dye_tintmask", "crimson_assassin", {}),
         ("generate_bvh_masks", "crimson_assassin", {"gender": "male"}),
+        ("generate_clip_volumes", "default_base", {"genders": "M", "dry_run": True}),
         ("register_outfit_child_co", "ronin", {"gender": "both", "dry_run": True}),
         ("reimport_masks_ue5", "crimson_assassin", {}),
         ("run_mask_qa_48", "crimson_assassin", {}),
+        ("run_cloth_qa_ue5", "crimson_assassin", {"gender": "both", "cross_set": "DefaultBase"}),
         ("run_haircard_qa", "murim_highponytail_01", {}),
     ):
         label, cmd = build_job_command(paths, aid, asset_id, params)
         assert label and len(cmd) >= 2
+
+
+def test_cloth_qa_stage_reads_json_pass_fail_and_stale(tmp_path: Path):
+    # Live workspace check: CrimsonAssassin's qa_cpp_clothing_male.json has ok=false -> must NEVER be green PASS!
+    live_app = create_app(project_root=PROJECT_ROOT, enable_watcher=False)
+    live_client = TestClient(live_app)
+    c_stages = {s["id"]: s for s in live_client.get("/api/assets/crimson_assassin").json()["stages"]}
+    assert c_stages["cloth_qa"]["state"] == "fail"
+    assert "flicker" in c_stages["cloth_qa"]["detail"].lower()
+
+    # Isolated tmp project: verify FAIL -> PASS -> STALE transitions for qa_cpp_clothing_*.json
+    (tmp_path / "Pipeline" / "manifests" / "outfits").mkdir(parents=True)
+    (tmp_path / "RawAssets" / "03_Outfits").mkdir(parents=True)
+    (tmp_path / "Content" / "MurimSim" / "Outfits").mkdir(parents=True)
+    (tmp_path / "Pipeline" / "pipeline_config.json").write_text(
+        json.dumps({
+            "project_name": "TempCloth",
+            "raw_assets_root_rel": "RawAssets",
+            "content_root_rel": "Content/MurimSim",
+            "pipeline_root_rel": "Pipeline",
+            "manifests_dir_rel": "Pipeline/manifests",
+            "scripts_dir_rel": "Pipeline/scripts",
+            "tools": {},
+            "hub": {"host": "127.0.0.1", "port": 8787},
+        }),
+        encoding="utf-8",
+    )
+    app = create_app(project_root=tmp_path, enable_watcher=False)
+    client = TestClient(app)
+    aid = client.post("/api/assets", json={"name": "Cloud Silk", "kind": "outfit"}).json()["id"]
+    qa_dir = tmp_path / "RawAssets" / "03_Outfits" / "CloudSilk" / "qa"
+    ue_dir = tmp_path / "Content" / "MurimSim" / "Outfits" / "CloudSilk"
+    qa_dir.mkdir(parents=True, exist_ok=True)
+    ue_dir.mkdir(parents=True, exist_ok=True)
+    ue_asset = ue_dir / "SK_M_Torso_CloudSilk.uasset"
+    ue_asset.write_bytes(b"UE")
+    rep_path = qa_dir / "qa_cpp_clothing_male.json"
+    t_now = time.time()
+    os.utime(ue_asset, (t_now - 30, t_now - 30))
+
+    rep_path.write_text(json.dumps({
+        "ok": False, "total": 8, "failed": 1,
+        "lod_parity": {"passed": True}, "lod1_live": {"passed": False},
+        "cloth_flicker": {"passed": True}, "cloth_recovery": {"passed": True},
+    }), encoding="utf-8")
+    os.utime(rep_path, (t_now - 5, t_now - 5))
+    s_fail = {s["id"]: s for s in client.get(f"/api/assets/{aid}").json()["stages"]}["cloth_qa"]
+    assert s_fail["state"] == "fail" and "lod1" in s_fail["detail"].lower()
+
+    rep_path.write_text(json.dumps({
+        "ok": True, "total": 8, "failed": 0,
+        "lod_parity": {"passed": True}, "lod1_live": {"passed": True},
+        "cloth_flicker": {"passed": True}, "cloth_recovery": {"passed": True},
+    }), encoding="utf-8")
+    os.utime(rep_path, (t_now - 5, t_now - 5))
+    s_pass = {s["id"]: s for s in client.get(f"/api/assets/{aid}").json()["stages"]}["cloth_qa"]
+    assert s_pass["state"] == "pass" and "PASS" in s_pass["detail"]
+
+    os.utime(ue_asset, (t_now + 10, t_now + 10))
+    s_stale = {s["id"]: s for s in client.get(f"/api/assets/{aid}").json()["stages"]}["cloth_qa"]
+    assert s_stale["state"] == "stale"
 
 
 def test_pipeline_code_standard_line_caps_and_zero_legacy_paths():

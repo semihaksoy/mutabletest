@@ -34,11 +34,11 @@ Authoritative performance & LOD standard for **`MutableSample`** targeting an **
 
 | Character Configuration | LOD 0 | LOD 1 | LOD 2 | LOD 3 | Total Reduction |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **Body + Head Core** | `108.8K` | `25.6K` | `13.0K` | `4.5K` | **`-95.8%`** |
-| **Male Bare (No Groom)** | `121,964` (`6 DC`) | `25,914` (`4 DC`) | `13,214` (`4 DC`) | `4,545` (`2 DC`) | **`-96.3%`** |
+| **Body + Head Core** | `108.8K` | `24.8K` | `11.6K` | `4.5K` | **`-95.9%`** |
+| **Male Bare (No Groom)** | `121,964` (`6 DC`) | `25,052` (`4 DC`) | `11,718` (`4 DC`) | `4,476` (`2 DC`) | **`-96.3%`** |
 | **Male Bare + Full Groom** | `147,313` (`10 DC`) | `33,538` (`8 DC`) | `16,114` (`6 DC`) | `7,445` (`4 DC`) | **`-94.9%`** |
 | **Male Full Crimson + Full Groom** | `137,078` (`15 DC`) | `28,569` (`13 DC`) | `13,781` (`11 DC`) | `9,348` (`9 DC`) | **`-93.2%`** |
-| **Female Bare (No Groom)** | `121,964` (`6 DC`) | `25,841` (`4 DC`) | `13,187` (`4 DC`) | `4,541` (`2 DC`) | **`-96.3%`** |
+| **Female Bare (No Groom)** | `121,964` (`6 DC`) | `25,028` (`4 DC`) | `11,716` (`4 DC`) | `4,448` (`2 DC`) | **`-96.4%`** |
 | **Female HighPonytail + Full Crimson** | `126,211` (`15 DC`) | `27,139` (`13 DC`) | `12,256` (`11 DC`) | `7,951` (`9 DC`) | **`-93.7%`** |
 
 ---
@@ -58,27 +58,31 @@ Authoritative performance & LOD standard for **`MutableSample`** targeting an **
 - **LOD 0:** `M_Murim_Hair_Marschner_PDO` (`MSM_HAIR`, PDO ON) — all grooms + `M_MurimChar_Teeth` SSS active.
 - **LOD 1:** `M_Murim_Hair_Marschner_NoPDO` (`MSM_HAIR`, PDO OFF) — `Teeth` & `Eyelashes` culled.
 - **LOD 2 & LOD 3:** `M_Murim_Hair_LOD_Far` (`MSM_DEFAULT_LIT`, 1-Tex, tuned for black hair sheen parity) — `ScalpRoot`, `Eyebrows`, `Mustache` culled at LOD 2; `Eyes` culled at LOD 3 (`-2 DC`).
-- **Mandatory:** Keep `bSyncAttachParentLOD = false` so LOD 1+ grooms never vanish; NEVER auto-decimate haircard grooms; NEVER remove `M_MurimChar_Teeth` SSS at LOD 0.
+- **Authoring & Rigging Rules:** Keep `bSyncAttachParentLOD = false`, NEVER auto-decimate haircard grooms, and NEVER remove `M_MurimChar_Teeth` SSS at LOD 0. *(For haircard authoring, KawaiiPhysics re-bind, and Hybrid Fit QA see [murim-char-haircard](../murim-char-haircard/SKILL.md).)*
 
 ### C. Outfits — Unified `M_MurimOutfit_PBR` + 3D `SM_ClipVol_*` Masking
 - **`M_MurimOutfit_PBR` across ALL 4 LODs:** Already ultra-lean (**4 samplers**, 100% hardware mipmap streaming). **DO NOT** create a separate `M_MurimOutfit_LOD3_Crowd` shader (unnecessary shader permutation / maintenance overhead).
-- **3D Watertight `SM_ClipVol_*` (`ClipWithMesh`):** Eliminates covered `BodySkin` triangles across **LOD 0, 1, 2, AND 3** (`RequiredTags = ("BaseBodySkin")`), cutting clothed LOD 1–3 tris by **24–39%** with zero poke-through!
+- **3D Watertight `SM_ClipVol_*` (`ClipWithMesh`):** Clips covered `BodySkin` triangles across **LOD 0, 1, 2, AND 3** (`RequiredTags = ("BaseBodySkin")`), cutting clothed LOD 1–3 tris by **24–39%** with zero poke-through *(authoring & CO wiring spec: [murim-char-clothing-fit](../murim-char-clothing-fit/SKILL.md))*.
 
 ### D. Physics LOD Caps (`0.00 ms` CPU at LOD 2 & LOD 3)
-- **Chaos Cloth (`UMurimClothSyncComponent`, `MaxClothLOD = 1`):** Single shared **700v QEM Proxy** active on `LOD 0` & `LOD 1` (`~1.2 ms` Shipping; requires `LODInfo[0..1].bAllowCPUAccess = True`, `LODMaterialMap` lookup, and `ClothAsset->LodMap[1]`); **disabled (`0.00 ms` CPU skinned)** on `LOD 2` & `LOD 3`.
-- **KawaiiPhysics (`ABP_MurimHair_KawaiiPostProcess`, `LODThreshold = 1`):** Active on `LOD 0` & `LOD 1`; disabled (`0.00 ms`) on `LOD 2` & `LOD 3`.
+- **Chaos Cloth (`UMurimClothSyncComponent`, `MaxClothLOD = 1`):** Single shared **700v QEM Proxy** active on `LOD 0` & `LOD 1` (`~1.2 ms` Shipping); disabled (`0.00 ms` CPU skinned) on `LOD 2` & `LOD 3` *(implementation & `LODMaterialMap`/`LodMap[1]` spec: [murim-char-clothing-fit/references/qa_and_rig_gates.md](../murim-char-clothing-fit/references/qa_and_rig_gates.md))*.
+- **KawaiiPhysics (`ABP_MurimHair_KawaiiPostProcess`, `LODThreshold = 1`):** Active on `LOD 0` & `LOD 1`; disabled (`0.00 ms`) on `LOD 2` & `LOD 3` *(re-bind contract: [murim-char-haircard](../murim-char-haircard/SKILL.md))*.
 
 ---
 
-## 3. Texture VRAM & Mipmap Streaming Budget (244 Character Textures Verified)
+## 3. Texture VRAM, Groom LOD 0 Caps & Mipmap Streaming Budget (244 Character Textures Verified)
 
 Every character texture MUST stream with full mipmaps (**`0` `NoMipmaps`, `0` `NeverStream`** — UE 5.9 hardware mipmapping automatically steps down texel fetch resolution at LOD 1/2/3):
 
 | Texture Domain | Verified Total VRAM | Hard LOD 0 Cap & Standard | Automated Gate |
 | :--- | :---: | :--- | :--- |
-| **Grooms (`161` tex)** | **`225.25 MB`** | `Hair_Attr <= 2048` (`Tangent <= 512`), `Beard <= 1024` (`Tangent <= 256`), `Mustache/Brow/ScalpRoot/Lash <= 512` (`Tangent <= 256`); all linear `sRGB=False`; new custom grooms use shared `2× SSAA` Master Strand Atlases | `Pipeline/scripts/ue5/check_groom_texture_budget.py` (`161/161 PASS`) |
+| **Grooms (`161` tex)** | **`225.25 MB`** | `Hair_Attr <= 2048` (`Tangent <= 512`), `Beard`/`Goatee_Attr <= 1024` (`Tangent <= 256`), `Mustache`/`Eyebrows_Attr <= 512` (`Tangent <= 256`), `ScalpRoot` & `Eyelashes <= 512`; all `Attr`/`Tangent` linear (`sRGB = False`, `TC_BC7` / `TC_Masks`); visual-QA exceptions ONLY in `DOCUMENTED_EXCEPTIONS` | `Pipeline/scripts/ue5/check_groom_texture_budget.py` (`161/161 PASS`) |
 | **Skin & Eyes (`63` tex)** | **`156.92 MB`** | Head/Body base `2048`, Body Age Normals capped **`<= 1024`** (`-8 MB`), Eye Atlas **`1024`** (`3.33 MB`), `BrowLOD2` 4-ch mask `512` | Mipmap/streaming & `MaxTextureSize` audit |
 | **Outfit Set (`20` tex/set)** | **`46.70 MB`** | Hero slots (`Torso`, `Legs`, `Head`) `2048` (`4K→2K` SSAA); compact slots (`Hands`, `Feet`) `1024–2048`; DirectX `-Y` Normal, Linear `TC_Masks` `ORM` & `TintMask` | Blender Stage-A Bake + UE import check |
+
+- **Two-Tier Groom Atlas & 2× SSAA Policy:**
+  - *Existing Epic MetaHuman Grooms:* Keep per-style UV layouts; apply non-destructive UE `MaxTextureSize` caps (UE performs SSAA downsampling from 4K source and strips source data at Cook so shipped builds stay lean).
+  - *ALL New Custom Murim Grooms:* MUST map haircards onto shared **Master Strand Atlases** (`T_MurimHair_Master_*` 2K / `T_MurimFacial_Master_*` 1K), baked at **2× SSAA** in `RawAssets/` and externally Lanczos-downscaled to LOD 0 target size before UE 5.9 import so neither Cooked builds nor Editor `Content/` bloat.
 
 ---
 
@@ -87,9 +91,10 @@ Every character texture MUST stream with full mipmaps (**`0` `NoMipmaps`, `0` `N
 When authoring rigid NPC socket accessories (weapons, hats, scabbards, waist tokens/gourds, packs) or studio props in Blender 5.2:
 - **Rigid NPC Socket Gear (`SM_HQWep_*`, `SM_HQHat_*`, `SM_HQScab_*`, `SM_HQWaist_*`, `SM_HQPack_*`):** Target `600–1,400` tris, hard cap **`<= 2,200`** tris, **`<= 2–3` material slots** (critical at 100+ visible NPCs!). Classic 4-LOD chain (`100% / 58% / 28% / 12%`), hide tiny waist sockets beyond `50 m` and disable `CastShadow` on `< 15 cm` accessories.
 - **UV Continuity Rule:** `0` zero-area UV faces, disconnected 1-poly UV islands **`<= 15%`**, texel spread `p90/p10 <= 1.35×` (hard-surface) / `1.65×` (organic), **`generate_lightmap_u_vs = False`** (dynamic Lumen GI).
-- **Automated Blender Gate:**
+- **Automated Blender Gate** *(resolve `$blender` from `Pipeline/pipeline_config.json`)*:
   ```powershell
-  & "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --python-exit-code 1 "path\to\Asset.blend" --python ".agents\skills\ue5-asset-optimization\scripts\perf_budget_check.py" -- --strict
+  $blender = (Get-Content Pipeline/pipeline_config.json | ConvertFrom-Json).tools.blender_exe
+  & $blender --background --python-exit-code 1 "path\to\Asset.blend" --python ".agents\skills\ue5-asset-optimization\scripts\perf_budget_check.py" -- --strict
   ```
 
 ---
@@ -100,5 +105,5 @@ When authoring rigid NPC socket accessories (weapons, hats, scabbards, waist tok
 2. **NEVER** remove `M_MurimChar_Teeth` SSS at LOD 0 (required for dialogue expressions/mimics; culled at LOD 1+).
 3. **NEVER** call `delete_all_material_expressions` on a master material already referenced by `CO_MurimBase_{Male,Female}` (orphans Mutable parameter GUIDs).
 4. **NEVER** swap `Material` in-place on an existing CO `CONodeSkeletalMeshSection` if parameters changed — remove old section node and spawn a fresh one to prevent `"Node contains deprecated pins"`.
-5. **NEVER** exceed code modularity caps (`Pipeline/` & `Content/MurimSim/UI/` `<= 350` lines; `Source/MutableSample/` `<= 550` lines — enforced by `pytest`).
-6. **2-Loop Rework Cap:** If an asset cannot meet both visual quality and poly/draw-call budgets after 2 targeted fix loops, STOP and present concrete trade-off options to the user instead of degrading quality silently.
+5. **ALWAYS Enable `bLockEdges = True` (`LockMeshEdges`) on Base Character Auto-LODs (`SK_Male_MH`, `SK_Female_MH`, LOD 1–3):** MetaHuman `HeadSkin` and `BodySkin` meet along an unwelded 76-edge neck boundary; leaving `bLockEdges = False` lets UE's Quadric Simplifier collapse the two rings independently and tear open a visible neck/chin crack across LOD 1–3. Because locked open-card `Eyelashes` (`1,722` tris, culled by Mutable at LOD 1–3) stay unreduced in the source mesh, keep source LOD 3 `NumOfTrianglesPercentage = 0.056` so rendered bare `BodySkin + HeadSkin` stays on the `~4.5K` budget without starving `HeadSkin`.
+6. **2-Loop Rework Cap:** If an asset cannot meet both visual quality and poly/draw-call budgets after 2 targeted fix loops, STOP and present concrete trade-off options to the user instead of degrading quality silently. *(For workspace code line caps see [AGENTS.md](../../../AGENTS.md).)*

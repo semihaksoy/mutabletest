@@ -1,5 +1,5 @@
 """Single-command deterministic verification gatekeeper for MutableSample.
-Exports: main, run_fast_gates, run_build_gate, run_live_ue_gates
+Exports: main, run_fast_gates, run_build_gate, run_live_ue_gates, check_skills_integrity
 """
 from __future__ import annotations
 
@@ -29,6 +29,27 @@ LEGACY_SKILL_PATTERNS = (
     r"01_Assets",
 )
 
+SKILL_MD_MAX_LINES = 130
+
+MACHINE_PATH_PATTERNS = (
+    r"C:\\Users\\",
+    r"C:/Users/",
+    r"C:\\Program Files",
+    r"C:/Program Files",
+)
+
+SSOT_OWNER_RULES: tuple[tuple[str, str], ...] = (
+    ("| **LOD 0**", ".agents/skills/ue5-asset-optimization/SKILL.md"),
+    ("Hair_Attr <= 2048", ".agents/skills/ue5-asset-optimization/SKILL.md"),
+    ("-DisableAdaptiveUnity", "Source/MutableSample/AGENTS.md"),
+)
+
+GOVERNANCE_DOC_RELS = (
+    "AGENTS.md",
+    "Pipeline/AGENTS.md",
+    "Source/MutableSample/AGENTS.md",
+)
+
 
 def _find_project_root() -> tuple[Path, dict[str, Any]]:
     here = Path(__file__).resolve()
@@ -47,9 +68,11 @@ def _run_cmd(cmd: list[str], cwd: Path) -> tuple[bool, float, str]:
     return proc.returncode == 0, dt, tail
 
 
-def _check_skills_integrity(root: Path) -> dict[str, Any]:
+def check_skills_integrity(root: Path) -> dict[str, Any]:
+    """Validate skills frontmatter, line caps, cross-doc links, AGENTS.md sync, portability, and SSOT ownership."""
     t0 = time.perf_counter()
     skills_dir = root / ".agents" / "skills"
+    rules_dir = root / ".agents" / "rules"
     errors: list[str] = []
     skill_dirs = sorted(d for d in skills_dir.iterdir() if d.is_dir()) if skills_dir.is_dir() else []
     if not skill_dirs:
@@ -61,6 +84,9 @@ def _check_skills_integrity(root: Path) -> dict[str, Any]:
             errors.append(f"Missing SKILL.md in {sd.name}")
             continue
         txt = sm.read_text(encoding="utf-8")
+        line_count = len(txt.splitlines())
+        if line_count > SKILL_MD_MAX_LINES:
+            errors.append(f"{sd.name}/SKILL.md exceeds {SKILL_MD_MAX_LINES}-line cap ({line_count})")
         m = re.match(r"^---\r?\n(.*?)\r?\n---\r?\n", txt, re.S)
         if not m:
             errors.append(f"Missing YAML frontmatter in {sd.name}/SKILL.md")
@@ -72,19 +98,46 @@ def _check_skills_integrity(root: Path) -> dict[str, Any]:
             if not dm:
                 errors.append(f"Missing description in {sd.name}/SKILL.md")
 
-    md_count = 0
-    for f in sorted(skills_dir.rglob("*.md")) if skills_dir.is_dir() else []:
-        md_count += 1
+    # Sync check: every skill dir must be registered in root AGENTS.md, and vice versa
+    agents_md = root / "AGENTS.md"
+    if agents_md.is_file():
+        agents_txt = agents_md.read_text(encoding="utf-8")
+        registered = set(re.findall(r"\.agents/skills/([a-z0-9_-]+)/SKILL\.md", agents_txt))
+        on_disk = {d.name for d in skill_dirs}
+        for missing_reg in sorted(on_disk - registered):
+            errors.append(f"Skill '{missing_reg}' missing from AGENTS.md ownership table")
+        for stale_reg in sorted(registered - on_disk):
+            errors.append(f"Stale skill '{stale_reg}' listed in AGENTS.md does not exist")
+
+    # Collect all skill, rule, and root governance Markdown docs
+    gov_docs: list[Path] = []
+    for rel in GOVERNANCE_DOC_RELS:
+        p = root / rel
+        if p.is_file():
+            gov_docs.append(p)
+    if rules_dir.is_dir():
+        gov_docs.extend(sorted(rules_dir.rglob("*.md")))
+    skill_mds = sorted(skills_dir.rglob("*.md")) if skills_dir.is_dir() else []
+    gov_docs.extend(skill_mds)
+
+    for f in gov_docs:
         txt = f.read_text(encoding="utf-8")
-        rel = f.relative_to(skills_dir).as_posix()
+        rel = f.relative_to(root).as_posix()
         for _, target in re.findall(r"\[([^\]]+)\]\(([^)]+)\)", txt):
             if target.startswith(("http://", "https://", "mailto:", "#")):
                 continue
             if not (f.parent / target.split("#")[0]).resolve().exists():
                 errors.append(f"Broken link in {rel}: {target}")
-        for pat in LEGACY_SKILL_PATTERNS:
+        for pat in MACHINE_PATH_PATTERNS:
             if re.search(pat, txt, re.I):
-                errors.append(f"Legacy path pattern '{pat}' in {rel}")
+                errors.append(f"Hardcoded machine path '{pat}' in {rel}")
+        for marker, owner_rel in SSOT_OWNER_RULES:
+            if marker in txt and rel != owner_rel:
+                errors.append(f"SSOT duplication '{marker}' in {rel} (owner: {owner_rel})")
+        if f in skill_mds:
+            for pat in LEGACY_SKILL_PATTERNS:
+                if re.search(pat, txt, re.I):
+                    errors.append(f"Legacy path pattern '{pat}' in {rel}")
 
     py_count = 0
     for pyf in sorted(skills_dir.rglob("*.py")) if skills_dir.is_dir() else []:
@@ -98,7 +151,7 @@ def _check_skills_integrity(root: Path) -> dict[str, Any]:
         "gate": "skills_integrity",
         "ok": len(errors) == 0,
         "seconds": round(time.perf_counter() - t0, 2),
-        "detail": f"{len(skill_dirs)} skills, {md_count} md, {py_count} py" if not errors else "; ".join(errors[:5]),
+        "detail": f"{len(skill_dirs)} skills, {len(gov_docs)} docs, {py_count} py" if not errors else "; ".join(errors[:5]),
     }
 
 
@@ -141,7 +194,7 @@ def run_fast_gates(root: Path, py_exe: str) -> list[dict[str, Any]]:
     summary_line = next((ln for ln in reversed(tail.splitlines()) if "passed" in ln or "failed" in ln), tail.splitlines()[-1] if tail else "")
     return [
         {"gate": "pytest_hub_and_caps", "ok": ok, "seconds": dt, "detail": summary_line.strip("= ")},
-        _check_skills_integrity(root),
+        check_skills_integrity(root),
         _check_pipeline_py_compile(root),
         _check_no_live_coding_patches(root),
     ]

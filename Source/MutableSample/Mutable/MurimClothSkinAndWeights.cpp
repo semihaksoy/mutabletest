@@ -167,7 +167,8 @@ namespace MurimClothReshape
 	FString BuildClothSeamAndLegSkinning(
 		USkeletalMesh* SkelMesh, UClothingAssetCommon* ClothAsset, FClothPhysicalMeshData& PhysMesh,
 		const FSkelMeshRenderSection& Sec, const FSkinWeightVertexBuffer& SkinWeightBuf, int32 MaxSkinInf,
-		const TArray<uint32>& SimToRenderVert, const FSeamAndGeodesicState& SeamState)
+		const TArray<uint32>& SimToRenderVert, const FSeamAndGeodesicState& SeamState,
+		EMurimClothGarmentType GarmentType)
 	{
 		const int32 NumSimVerts = PhysMesh.Vertices.Num();
 		const FReferenceSkeleton& RefSkel = SkelMesh->GetRefSkeleton();
@@ -249,6 +250,14 @@ namespace MurimClothReshape
 						!AddExactSkin(SimToRenderVert[i], &Sec, 1.0f))
 					{
 						MergeW(UBPelvis, 1.0f);
+					}
+				}
+				else if (GarmentType == EMurimClothGarmentType::Cloak || GarmentType == EMurimClothGarmentType::WideSleeves)
+				{
+					// Non-skirt upper-body cloth (cloaks, wide sleeves) preserves its exact authored render skin weights.
+					if (!AddExactSkin(SimToRenderVert[i], &Sec, 1.0f))
+					{
+						MergeW(EnsureUsedBone(GarmentType == EMurimClothGarmentType::Cloak ? TEXT("spine_03") : TEXT("pelvis")), 1.0f);
 					}
 				}
 				else
@@ -340,6 +349,8 @@ namespace MurimClothReshape
 		const float MaxSwingForType = (GarmentType == EMurimClothGarmentType::WideSleeves) ? 38.0f
 			: (GarmentType == EMurimClothGarmentType::Cloak ? 95.0f : 85.0f);
 
+		TArray<uint8> ArmPinnedMask;
+		ArmPinnedMask.Init(0, NumSimVerts);
 		for (int32 i = 0; i < NumSimVerts; ++i)
 		{
 			bool bArmPinned = false;
@@ -354,6 +365,7 @@ namespace MurimClothReshape
 					if (P.Z >= Closest.Z - 1.5f && FVector3f::Dist(P, Closest) <= 10.0f) { bArmPinned = true; break; }
 				}
 			}
+			ArmPinnedMask[i] = bArmPinned ? 1 : 0;
 			if (SeamState.IsSeamPinned[i] != 0 || bArmPinned || SeamState.GeodesicDist[i] <= 0.01f)
 			{
 				MaxDistMap.Values[i] = 0.0f;
@@ -365,7 +377,7 @@ namespace MurimClothReshape
 			}
 		}
 
-		// 2. AnimDriveStiffness & Upper-Hip Backstop Seal
+		// 2. AnimDriveStiffness & Backstop Seal (GarmentType-aware: geodesic for WideSleeves/Cloak, hip-Z for Skirt/Hanfu)
 		const int32 PelIdx = RefSkel.FindBoneIndex(TEXT("pelvis")), FtLIdx = RefSkel.FindBoneIndex(TEXT("foot_l"));
 		const int32 CfLIdx = RefSkel.FindBoneIndex(TEXT("calf_l")), CfRIdx = RefSkel.FindBoneIndex(TEXT("calf_r"));
 		const int32 ThLIdx = RefSkel.FindBoneIndex(TEXT("thigh_l")), ThRIdx = RefSkel.FindBoneIndex(TEXT("thigh_r"));
@@ -395,19 +407,49 @@ namespace MurimClothReshape
 
 		for (int32 i = 0; i < NumSimVerts; ++i)
 		{
-			const float Z = PhysMesh.Vertices[i].Z;
-			const float WA = FMath::Clamp((Z - AnimDriveLowZ) / AnimDriveSpanZ, 0.0f, 1.0f);
-			AnimMap.Values[i] = WA; AnimDamp.Values[i] = WA;
+			const bool bPinned = (SeamState.IsSeamPinned[i] != 0 || ArmPinnedMask[i] != 0);
+			const float GeoCm = SeamState.GeodesicDist[i];
 
-			if (SeamState.IsSeamPinned[i] != 0 || !bBackstopEnabled) { BsDistMap.Values[i] = 0.0f; BsRadMap.Values[i] = 0.0f; }
-			else if (!bCapsulesEnabled) { BsDistMap.Values[i] = 0.0f; BsRadMap.Values[i] = 8.0f; }
-			else if (Z >= UpperHipMinZ)
+			if (GarmentType == EMurimClothGarmentType::WideSleeves)
 			{
-				const float W = FMath::Clamp((Z - UpperHipMinZ) / UpperHipFadeZ, 0.0f, 1.0f);
-				BsRadMap.Values[i] = 6.0f * FMath::Sqrt(W);
-				BsDistMap.Values[i] = (1.0f - W) * 0.6f;
+				// Geodesic taper from arm/shoulder attachment only — zero hip/thigh Z coupling
+				const float WA = bPinned ? 1.0f : FMath::Clamp(1.0f - (GeoCm / 14.0f), 0.0f, 1.0f);
+				AnimMap.Values[i] = WA; AnimDamp.Values[i] = WA;
+				BsDistMap.Values[i] = 0.0f;
+				BsRadMap.Values[i] = (!bPinned && bBackstopEnabled && !bCapsulesEnabled) ? 6.0f : 0.0f;
 			}
-			else { BsDistMap.Values[i] = 0.0f; BsRadMap.Values[i] = 0.0f; }
+			else if (GarmentType == EMurimClothGarmentType::Cloak)
+			{
+				// Collar/shoulder geodesic taper — upper-shoulder seal only, free-flowing lower cape
+				const float WA = bPinned ? 1.0f : FMath::Clamp(1.0f - (GeoCm / 18.0f), 0.0f, 1.0f);
+				AnimMap.Values[i] = WA; AnimDamp.Values[i] = WA;
+				if (bPinned || !bBackstopEnabled) { BsDistMap.Values[i] = 0.0f; BsRadMap.Values[i] = 0.0f; }
+				else if (!bCapsulesEnabled) { BsDistMap.Values[i] = 0.0f; BsRadMap.Values[i] = 8.0f; }
+				else if (GeoCm < 16.0f)
+				{
+					const float W = FMath::Clamp(1.0f - (GeoCm / 16.0f), 0.0f, 1.0f);
+					BsRadMap.Values[i] = 4.0f * FMath::Sqrt(W);
+					BsDistMap.Values[i] = (1.0f - W) * 0.5f;
+				}
+				else { BsDistMap.Values[i] = 0.0f; BsRadMap.Values[i] = 0.0f; }
+			}
+			else
+			{
+				// Skirt / FullCircleHanfu: waist-to-thigh Z AnimDrive & upper-hip backstop seal
+				const float Z = PhysMesh.Vertices[i].Z;
+				const float WA = FMath::Clamp((Z - AnimDriveLowZ) / AnimDriveSpanZ, 0.0f, 1.0f);
+				AnimMap.Values[i] = WA; AnimDamp.Values[i] = WA;
+
+				if (bPinned || !bBackstopEnabled) { BsDistMap.Values[i] = 0.0f; BsRadMap.Values[i] = 0.0f; }
+				else if (!bCapsulesEnabled) { BsDistMap.Values[i] = 0.0f; BsRadMap.Values[i] = 8.0f; }
+				else if (Z >= UpperHipMinZ)
+				{
+					const float W = FMath::Clamp((Z - UpperHipMinZ) / UpperHipFadeZ, 0.0f, 1.0f);
+					BsRadMap.Values[i] = 6.0f * FMath::Sqrt(W);
+					BsDistMap.Values[i] = (1.0f - W) * 0.6f;
+				}
+				else { BsDistMap.Values[i] = 0.0f; BsRadMap.Values[i] = 0.0f; }
+			}
 		}
 
 		PhysMesh.CalculateInverseMasses();

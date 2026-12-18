@@ -105,6 +105,19 @@ def build_job_command(
             ]
         return f"BVH Masks ({detail.name} / {gender.title()})", cmd
 
+    if action_id == "generate_clip_volumes":
+        script = paths.scripts_root / "blender" / "generate_clip_volumes.py"
+        genders = str(params.get("genders", "M,F")).upper()
+        slots = str(params.get("slots", "UnderTorso,UnderLegs,UnderFeet"))
+        cmd = [
+            str(paths.blender_exe), "--background", "--python", str(script), "--",
+            "--set", opt_name, "--slots", slots, "--genders", genders,
+            "--report-json", str(raw_dir / "qa" / "clip_volumes_report.json"),
+        ]
+        if params.get("dry_run"):
+            cmd.append("--dry-run")
+        return f"3D ClipVolumes ({detail.name})", cmd
+
     if action_id == "register_outfit_child_co":
         script = paths.scripts_root / "ue5" / "register_outfit_child_co.py"
         gender = str(params.get("gender", "both")).lower()
@@ -120,6 +133,15 @@ def build_job_command(
     if action_id == "run_mask_qa_48":
         script = paths.scripts_root / "ue5" / "run_mask_hole_anim_qa_gate.py"
         return f"48-Case Mask & Anim QA ({detail.name})", [str(paths.python_exe), str(script), "--outfit", opt_name]
+
+    if action_id == "run_cloth_qa_ue5":
+        script = paths.scripts_root / "ue5" / "run_cpp_clothing_audit_ue5.py"
+        gender = str(params.get("gender", "both")).lower()
+        cmd = [str(paths.python_exe), str(script), "--outfit", opt_name, "--gender", gender]
+        cross_set = str(params.get("cross_set", "")).strip()
+        if cross_set:
+            cmd += ["--cross-set", cross_set]
+        return f"UE5 Live Cloth & LOD QA ({detail.name})", cmd
 
     if action_id == "run_haircard_qa":
         blends = [e for e in detail.files.get("source", []) if e.is_blend]

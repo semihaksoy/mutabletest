@@ -78,7 +78,9 @@ namespace MurimClothReshape
 	void ApplyFabricPresetToChaosConfig(
 		UChaosClothConfig* ChaosCfg, EMurimClothFabricPreset Preset, bool bUseProxySimMesh,
 		float CollisionThicknessCm, bool bUseCCD, bool bEnableSelfCollision, float WindScale);
-	int32 OrientSkirtSimNormalsOutward(FClothPhysicalMeshData& PhysMesh);
+	int32 OrientSkirtSimNormalsOutward(
+		FClothPhysicalMeshData& PhysMesh,
+		EMurimClothGarmentType GarmentType = EMurimClothGarmentType::Skirt);
 	void CacheRuntimePhysicsAsset(UClothingAssetCommon* ClothAsset, UPhysicsAsset* PA);
 
 	void ComputeSeamAndGeodesicDistances(
@@ -98,7 +100,8 @@ namespace MurimClothReshape
 		const FSkinWeightVertexBuffer& SkinWeightBuf,
 		int32 MaxSkinInf,
 		const TArray<uint32>& SimToRenderVert,
-		const FSeamAndGeodesicState& SeamState);
+		const FSeamAndGeodesicState& SeamState,
+		EMurimClothGarmentType GarmentType = EMurimClothGarmentType::Skirt);
 
 	void PaintClothWeightMaps(
 		USkeletalMesh* SkelMesh,

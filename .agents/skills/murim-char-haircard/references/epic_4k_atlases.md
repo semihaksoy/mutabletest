@@ -4,18 +4,23 @@ Companion reference to [../SKILL.md](../SKILL.md) (`murim-char-haircard`).
 
 ---
 
-## 1. Two-Tier Atlas Policy & LOD 0 Texture Budget (`161/161 PASS`, `225.25 MB` VRAM)
+## 1. Two-Tier Atlas Workflow & Source Preservation
 
-Enforced by `Pipeline/scripts/ue5/check_groom_texture_budget.py`:
-- **LOD 0 Resolution Caps (Texel-Density Hierarchy):**
-  - `Hair` (`*_Attr`): **`<= 2048`** (`Tangent <= 512`)
-  - `Beard` / `Goatee` (`*_Attr`): **`<= 1024`** (`Tangent <= 256`)
-  - `Mustache` / `Eyebrows` (`*_Attr`): **`<= 512`** (`Tangent <= 256`)
-  - `ScalpRoot` & `Eyelashes`: **`<= 512`**
-  - All `Attr`/`Tangent` maps MUST be linear (`sRGB = False`, `TC_BC7` / `TC_Masks`), with **`0` `NoMipmaps` and `0` `NeverStream`**.
-- **Two-Tier Atlas Rule:**
-  1. **Existing Epic MetaHuman Grooms:** Keep per-style UV layouts with non-destructive UE `MaxTextureSize` caps (UE performs SSAA downsampling from 4K source and strips source data at Cook). Never overwrite original 4K source PNGs in `RawAssets/`.
-  2. **ALL New Custom Murim Grooms:** MUST map haircards onto shared **Master Strand Atlases** (`T_MurimHair_Master_*` 2K / `T_MurimFacial_Master_*` 1K), baked at **2× SSAA** in `RawAssets/04_Grooms/` and externally Lanczos-downscaled to LOD 0 target size before UE 5.9 import so neither Cooked builds nor Editor `Content/` bloat.
+LOD 0 resolution caps (`Hair <= 2048`, `Beard <= 1024`, `Mustache/Eyebrows/ScalpRoot/Eyelashes <= 512`, linear `sRGB = False`, `0 NoMipmaps / 0 NeverStream`) are owned by [ue5-asset-optimization](../../ue5-asset-optimization/SKILL.md) and enforced by `Pipeline/scripts/ue5/check_groom_texture_budget.py` (`161/161 PASS`, `225.25 MB` VRAM).
+- **Existing Shared UE 5.9 Hair Atlases (Preferred — `0.00 MB` Extra VRAM):** Before authoring any new custom groom, audit all candidate `Content/MurimSim/Characters/Textures/Hair/T_M_Hair_*_Attr.uasset` textures (already paired with 3-tier `MI_HE_Hair_*_Attr`, `_LOD1`, `_LOD2` Material Instances). Reusing a verified existing UE atlas adds zero VRAM and guarantees instant UE shader parity.
+- **Existing Epic MetaHuman Grooms:** Keep per-style UV layouts with non-destructive UE `MaxTextureSize` caps (UE performs SSAA downsampling from 4K source and strips source data at Cook). Never overwrite original 4K source PNGs in `RawAssets/`.
+- **Custom Baked Grooms (Only When No Existing UE Atlas Matches):** Map haircards onto shared **Master Strand Atlases** (`T_MurimHair_Master_*` 2K / `T_MurimFacial_Master_*` 1K), baked at **2× SSAA** in `RawAssets/04_Grooms/` and externally Lanczos-downscaled to LOD 0 target size before UE 5.9 import.
+
+### 1.1 Mandatory Pre-Authoring UE Hair Atlas Discovery & Pixel-Density Audit
+
+Never default blindly to `Hair_M_Layered` or `Hair_L_Straight`:
+1. **Inventory Candidates:** Scan `Content/MurimSim/Characters/Textures/Hair/T_M_Hair_*_Attr.uasset` (filtering out mismatched categories such as afro/braids/mohawk/bald when authoring straight/wavy cuts) and confirm matching `MI_HE_Hair_*_Attr`, `_LOD1`, and `_LOD2` Material Instances exist.
+2. **Dual Visual + Pixel-Density Screening:** Export candidate `_Attr.png` sheets read-only into a scratch/textures folder, inspect via `read_file`, and measure per-cell `peakR` / mean alpha coverage + inter-row bleed boundaries:
+   - `Hair_M_Layered` top clumps are thin opposing C-hooks (`cov 0.15–0.39`) and bottom flyaways are nearly empty (`0.04–0.07`) — avoid for dense silky or lush wavy styles.
+   - `Hair_L_Straight` delivers the highest silky strand density (`peakR 0.55–0.61`), but top-right clumps MUST stay at `v >= 0.635` (never down to `0.505`) to prevent bleeding into the mid-right flyaway band.
+   - `Hair_M_SideSweptFringe` (`8×4` mirrored L/R `2B` wavy atlas) delivers natural wavy tufts when each cell is tightly ink-cropped (`u_span ≈ 0.092–0.105`) and mirrored per hemisphere via `flip_u = (hemi > 0)` — `audit_haircards_aaa_gate.py` `gate8` checks V root→tip orientation only, so `flip_u` keeps `0% UV_FLIP` while keeping `gate10` `uv_aspect_stretch_p90 <= 2.9` (`<= 3.60` limit) and `gate1` `dense_base_TL >= 45%` / `sparse_bottom_L3 <= 28%`.
+3. **Top-2 Look-Dev Option Rule:** When two strong existing atlases offer genuinely different look-dev tradeoffs (e.g., dense straight `Hair_L_Straight` + sculpted 3D S-wave vs native wavy `Hair_M_SideSweptFringe`), build and pass `10/10` QA on both and compare side-by-side at Stage 3.5 before UE export.
+4. **Live Texture Wiring Before Saving `.blend`:** Always export read-only `_Attr.png`, `_Tangent.png`, and `T_M_Cycles_ScalpRoot.png` into `RawAssets/04_Grooms/<GroomName>/textures/` and wire their paths into the Blender shader nodes BEFORE saving `.blend` so Material Preview never opens purple/missing.
 
 ---
 
@@ -76,7 +81,8 @@ v_local = (1.0 - v_top) - ((1.0 - v_top) - (1.0 - v_bot)) * t
 
 ## 4. Coherent Sculpted 3D S-Wave Geometry Rules
 
-1. **Coherent Neighbor Phase:** Group wave phase smoothly by spatial coordinate (`w_ph = s * 3.8 + tier_off ± 0.35` on back cascade; `ang * 1.65 ± 0.35` on ponytail).
-2. **Tubular Cross-Section & Smooth Subdivision:** `ridge = 0.22–0.28` (`U`-arched 3-column cross-section, `half_w >= 0.4 mm`), Catmull-Rom smooth rows (`1.6–2.2×` on Hero `LOD 0`), moderate `twist_deg = ±10–16°`.
-3. **Preserve Curly Tip Width & Un-Cropped Bang Tips:** Keep curly/wavy tip taper `>= 0.76`, never truncate forehead bang UVs mid-tile (`v_min <= 0.530` Layered / `0.508` Straight).
-4. **Arch-Gated Ponytail Waves:** Gate all ponytail 3D wave & flick by centerline arch `tv` (`smoothstep(0.24, 0.62, tv)`).
+1. **Post-Smooth Coherent 3D S-Wave Injection:** NEVER divide `wave_amp` by `n_int` inside incremental spine stepping and NEVER run Laplacian smoothing after wave displacement (it washes waves flat). Apply coherent neighbor-phased 3D S-wave **after** spine smoothing (`w_ph = s * 3.8 + tier_off ± 0.35` on back cascade; `ang * 1.65 ± 0.35` on ponytail). On outer side cards, constrain 3D wave strictly along the local surface tangent (zero outward radial spikes).
+2. **Rounded Curtain Root-Arch (`╭ ╮`):** For center-parted or curtain bangs, lift strands smoothly upward and outward from the parting line before arcing down so silhouette volume matches real layered hair instead of flat diagonal triangles.
+3. **Tubular Cross-Section & Smooth Subdivision:** `ridge = 0.22–0.28` (`U`-arched 3-column cross-section, `half_w >= 0.4 mm`), Catmull-Rom smooth rows (`1.6–2.2×` on Hero `LOD 0`), moderate `twist_deg = ±10–16°`.
+4. **Preserve Curly Tip Width & Un-Cropped Bang Tips:** Keep curly/wavy tip taper `>= 0.76`, never truncate forehead bang UVs mid-tile (`v_min <= 0.530` Layered / `0.508` Straight; `v >= 0.635` for `Hair_L_Straight` top-right clumps).
+5. **Arch-Gated Ponytail Waves:** Gate all ponytail 3D wave & flick by centerline arch `tv` (`smoothstep(0.24, 0.62, tv)`).

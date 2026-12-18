@@ -87,6 +87,24 @@ def _read_latest_qa_json(paths: PipelinePaths, qa_entries: list[FileEntry]) -> d
     return fallback
 
 
+def _read_cloth_qa_reports(paths: PipelinePaths, qa_entries: list[FileEntry]) -> list[dict[str, Any]]:
+    reports: list[dict[str, Any]] = []
+    for jf in sorted(
+        [e for e in qa_entries if e.ext == ".json" and "qa_cpp_clothing" in e.name.lower()],
+        key=lambda e: e.name.lower(),
+    ):
+        try:
+            parsed = json.loads(paths.resolve_safe(jf.rel_path).read_text(encoding="utf-8"))
+        except Exception as exc:
+            reports.append({"_file": jf.name, "ok": False, "_parse_error": str(exc)})
+            continue
+        if isinstance(parsed, dict):
+            reports.append({"_file": jf.name, **parsed})
+        else:
+            reports.append({"_file": jf.name, "ok": False, "_parse_error": "invalid_json_root"})
+    return reports
+
+
 def _pick_thumbnail(concepts: list[FileEntry], qa_files: list[FileEntry]) -> str:
     imgs = [e for e in concepts if e.is_image]
     for e in imgs:
@@ -155,7 +173,12 @@ def _build_asset_detail(paths: PipelinePaths, manifest_path: Path) -> AssetDetai
             "ue_assets": _collect_files(paths, ue_dir, ue_dir, "ue_assets"),
         }
         qa_summary = _read_latest_qa_json(paths, files["qa"])
-        stages = compute_outfit_stages(manifest, files, qa_summary) if kind == "outfit" else compute_groom_stages(files, qa_summary)
+        cloth_qa_reports = _read_cloth_qa_reports(paths, files["qa"]) if kind == "outfit" else []
+        stages = (
+            compute_outfit_stages(manifest, files, qa_summary, cloth_qa_reports=cloth_qa_reports)
+            if kind == "outfit"
+            else compute_groom_stages(files, qa_summary)
+        )
 
     overall, pct, next_hint = summarize_stages(stages)
     all_entries = [e for group in files.values() for e in group]

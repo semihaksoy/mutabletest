@@ -85,9 +85,12 @@ namespace MurimClothStabilityInternal
 			OutPelvisComp = CompTransforms[PelvisIdx].GetLocation();
 		}
 
-		// Pick the primary active clothing sim mesh (largest dynamic vert count)
-		const FSkeletalMeshLODRenderData& LOD0 = RenderData->LODRenderData[0];
-		for (const FSkelMeshRenderSection& Sec : LOD0.RenderSections)
+		// Pick the primary active clothing sim mesh on the currently forced LOD (fallback to LOD 0)
+		const int32 ActiveLodIdx = (SkelComp->GetForcedLOD() > 0)
+			? FMath::Clamp(SkelComp->GetForcedLOD() - 1, 0, RenderData->LODRenderData.Num() - 1)
+			: 0;
+		const FSkeletalMeshLODRenderData& ActiveLOD = RenderData->LODRenderData[ActiveLodIdx];
+		for (const FSkelMeshRenderSection& Sec : ActiveLOD.RenderSections)
 		{
 			if (!Sec.HasClothingData())
 			{

@@ -1,0 +1,28 @@
+{
+  "id": "murim_shortcurtain_01",
+  "name": "Murim Short Curtain 01",
+  "kind": "groom",
+  "category": "Hair",
+  "description": "Custom Murim short-to-medium center-parted curtain haircard groom with layered feathered bangs, clean ear clearance, tapered nape, 4-LOD Marschner/LOD_Far materials, and 52 MetaHuman morphs.",
+  "raw_dir_rel": "RawAssets/04_Grooms/Murim_ShortCurtain_01",
+  "ue_content_dir_rel": "Content/MurimSim/Characters/Grooms",
+  "genders": {
+    "male": {
+      "enabled": true,
+      "blend_rel": "source/murim_shortcurtain_01_m.blend",
+      "body_obj": "SK_Male_MH_Head",
+      "slot_objs": {},
+      "mask_names": {}
+    },
+    "female": {
+      "enabled": false,
+      "blend_rel": "",
+      "body_obj": "SK_Female_MH_Head",
+      "slot_objs": {},
+      "mask_names": {}
+    }
+  },
+  "slots": ["scalp", "bangs", "crown_nape"],
+  "tags": ["Haircards", "ShortCurtain", "CenterPart"],
+  "ue_option_name": "Hair_Murim_ShortCurtain_01"
+}

@@ -16,13 +16,18 @@ def _smoothstep(edge0: float, edge1: float, x: np.ndarray) -> np.ndarray:
     return t * t * (3.0 - 2.0 * t)
 
 
+import re
+
+
 def classify_slots(me: bpy.types.Mesh) -> dict[int, str]:
     slot_kind: dict[int, str] = {}
+    acc_tokens = {"acc", "tie", "ribbon", "pin", "guan", "wrap", "cord", "ring", "jade"}
     for i, m in enumerate(me.materials):
         nm = (m.name if m else "").lower()
-        if "scalp" in nm:
+        tokens = set(re.split(r"[^a-z0-9]+", nm))
+        if "scalp" in tokens or "scalproot" in tokens:
             slot_kind[i] = "scalp"
-        elif any(k in nm for k in ("acc", "tie", "ribbon", "pin", "guan", "wrap", "cord", "ring", "jade")):
+        elif tokens & acc_tokens:
             slot_kind[i] = "acc"
         else:
             slot_kind[i] = "hair"
@@ -232,19 +237,27 @@ def build_ue59_rigged_mesh(
     v_loc = v_loc.reshape(n_v, 3).astype(np.float64)
 
     hlm = mth_mod.get_head_landmarks(mth_mod.world_verts_np(head_obj))
-    hctr_cm = np.array(arm.matrix_world.inverted() @ Vector(hlm["head_ctr"]), dtype=np.float64)
+    hctr_w = hlm.get("head_ctr", hlm["ear_mid"])
+    hctr_cm = np.array(arm.matrix_world.inverted() @ Vector(hctr_w), dtype=np.float64)
     scalp_ring_v = _compute_scalp_boundary_rings(me, scalp_idx)
 
     loop_vids = np.empty(n_l, dtype=np.int32)
     me.loops.foreach_get("vertex_index", loop_vids)
 
+    # Detect whether Col.R is already pre-baked alpha (min >= 0.35) vs raw root->tip t ramp (0..1)
+    hair_r_vals = col_arr[[li for p in me.polygons if p.material_index == hair_idx for li in p.loop_indices], 0]
+    r_is_alpha = bool(len(hair_r_vals) > 0 and float(np.percentile(hair_r_vals, 2)) >= 0.35)
+
     for p in me.polygons:
         mi, lis = p.material_index, list(p.loop_indices)
         if mi == hair_idx:
             r_raw = col_arr[lis, 0].astype(np.float64)
-            env = np.clip((0.20 + 0.80 * _smoothstep(0.00, 0.055, r_raw)) * (1.0 - 0.75 * _smoothstep(0.965, 1.00, r_raw)), 0.20, 1.0)
+            if r_is_alpha:
+                env = np.clip(r_raw, 0.25, 1.0)
+            else:
+                env = np.clip((0.20 + 0.80 * _smoothstep(0.00, 0.055, r_raw)) * (1.0 - 0.75 * _smoothstep(0.965, 1.00, r_raw)), 0.20, 1.0)
             col_arr[lis, 0] = env.astype(np.float32)
-            col_arr[lis, 1] = 0.50
+            col_arr[lis, 1] = np.clip(col_arr[lis, 1], 0.15, 1.0).astype(np.float32) if r_is_alpha else 0.50
             col_arr[lis, 2] = np.clip(col_arr[lis, 2], 0.22, 0.96).astype(np.float32)
             col_arr[lis, 3] = 1.00
         elif mi == scalp_idx:

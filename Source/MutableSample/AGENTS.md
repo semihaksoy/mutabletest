@@ -63,5 +63,15 @@ Source/MutableSample/
 ```
 
 ## Build & Verify
-- **Compile:** `Build.bat MutableSampleEditor Win64 Development -Project=".../MutableSample.uproject" -WaitMutex -FromMsBuild`
+- **Pre-Build Guard:** Close `UnrealEditor.exe` cleanly first (`Get-Process UnrealEditor -ErrorAction SilentlyContinue`) — never rely on Live Coding `.patch_*.dll` for permanent C++ changes.
+- **Recommended Gatekeeper Build (resolves paths from `Pipeline/pipeline_config.json`):**
+  ```powershell
+  Pipeline\.venv\Scripts\python.exe Pipeline/verify.py --build
+  ```
+- **Direct Win64 Development Unity Compile:**
+  ```powershell
+  $buildBat = (Get-Content Pipeline/pipeline_config.json | ConvertFrom-Json).tools.ue_build_bat
+  & $buildBat MutableSampleEditor Win64 Development `
+    -Project="$((Get-Location).Path)\MutableSample.uproject" -WaitMutex -FromMsBuild -DisableAdaptiveUnity
+  ```
 - **Coding Rule:** Every `.h`/`.cpp` file stays `<= 550` lines (enforced by `pytest`), single responsibility per file, never define `TAutoConsoleVariable` in headers.
