@@ -204,8 +204,8 @@ def render_4view_mannequin(
     body.data.materials.append(mat)
 
     sc = bpy.context.scene
-    sc.render.engine = "CYCLES"
-    sc.cycles.device = "CPU"
+    from murim_auto_tailor.stage_a_adaptive_bake import _enable_cycles_gpu
+    _enable_cycles_gpu(sc)
     sc.cycles.samples = samples
     sc.cycles.use_denoising = True
     sc.render.film_transparent = True

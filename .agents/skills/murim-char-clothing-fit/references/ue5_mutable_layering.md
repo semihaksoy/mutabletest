@@ -52,6 +52,7 @@ Verified directly in UE 5.9 Engine C++ source and PIE tests:
 - **CPU Vertex Access for LOD 0 & LOD 1 Chaos Cloth Proxy:** Keep `LODInfo = "((bAllowCPUAccess=True),(bAllowCPUAccess=True),(),())"` on `CONodeSkeletalMeshObjectMake_0` in `CO_MurimBase_{Male,Female}` and `Source/MutableSample/Mutable/MurimMutableCOBuilder.cpp` so `MurimMutableClothReshapeSync` can read reshaped `PositionVertexBuffer` on both LOD 0 and LOD 1.
 - **Dynamic StaticMesh Node Pin Discovery:** On `UCustomizableObjectNodeStaticMesh`, the mesh output pin is named `"WorldGridMaterial Mesh"` (not `"Static Mesh"`). Always resolve it dynamically from `ni.pins` where `direction == "Output"`.
 - **Material, Deprecated-Pin & Async Compile Gates:** Keep unified `M_MurimOutfit_PBR` across LOD 0–3, spawn fresh `UCONodeSkeletalMeshSection` nodes via `co_sub.remove_nodes(co, [name])` instead of in-place Material swaps, and never `delete_all_material_expressions` on CO-referenced master materials ([ue5-asset-optimization](../../ue5-asset-optimization/SKILL.md)). Always `await` CO compilation before saving or entering PIE ([ue5-live-editor-visual-qa](../../ue5-live-editor-visual-qa/SKILL.md)).
+- **Batch UE5 Edits Before CO Compile / PIE:** Group all slot imports, `MI_*` params, `SM_ClipVol_*` wiring, and Child-CO graph edits together and run **ONE** `CO` compile + PIE QA pass at the end rather than compiling/opening PIE after each minor tweak.
 
 ---
 

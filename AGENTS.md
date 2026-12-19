@@ -57,7 +57,7 @@ Every workflow domain has **one authoritative owner skill** under `.agents/skill
 | [ue5-live-editor-visual-qa](.agents/skills/ue5-live-editor-visual-qa/SKILL.md) | Live UE 5.9 Editor ↔ headless MCP lifecycle, async `await` CO compile gate, `Lvl_MurimLobby` PIE driving (`MurimLobbyUIBridge`, `CameraActor_0`, `Rotator` kwargs, lighting honesty), unified QA runner commands, 10-point Character Visual Red-List |
 
 - **Skill Authoring Rule (Enforced by `Pipeline/verify.py`):** Put every technical spec/table in **one** owner skill (other skills/rules link via relative Markdown paths — never copy-paste tables), keep every `SKILL.md <= 130` lines (offload deep detail to `references/`), zero hardcoded machine/user paths (resolve tools via `Pipeline/pipeline_config.json`), and register every skill in the table above.
-- **Non-Negotiable Cross-Domain Invariants:** Hybrid Groom QA (NEVER prune/edit grooms from 3D metrics alone), `await` CO compile (`dirty = 0`), clean `Build.bat` with Editor closed (zero `.patch_*.dll`).
+- **Non-Negotiable Cross-Domain Invariants:** Hybrid Groom QA (NEVER prune/edit grooms from 3D metrics alone), single-file overwrite + external/read-only HP + GPU-first Cycles (zero duplicate heavy `.blend` / scratch bloat), `await` CO compile (`dirty = 0`), clean `Build.bat` with Editor closed (zero `.patch_*.dll`).
 - Pipeline details: [Pipeline/AGENTS.md](Pipeline/AGENTS.md) · C++ & Build details: [Source/MutableSample/AGENTS.md](Source/MutableSample/AGENTS.md)
 - Run single-command verification gatekeeper after edits (`--fast` default, `--build` + C++, `--live` + UE 5.9 MCP):
   `Pipeline\.venv\Scripts\python.exe Pipeline/verify.py`

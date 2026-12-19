@@ -25,7 +25,11 @@ def _setup_studio_scene(scene) -> tuple[bpy.types.Object, list[bpy.types.Object]
         except Exception:
             continue
     if scene.render.engine == "CYCLES":
-        scene.cycles.device = "CPU"
+        try:
+            from murim_auto_tailor.stage_a_adaptive_bake import _enable_cycles_gpu
+            _enable_cycles_gpu(scene)
+        except Exception:
+            scene.cycles.device = "CPU"
         scene.cycles.samples = 24
     scene.render.resolution_x = 960
     scene.render.resolution_y = 1080

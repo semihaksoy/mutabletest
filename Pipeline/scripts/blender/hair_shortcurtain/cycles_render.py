@@ -192,8 +192,12 @@ def render_cycles_turnaround(
                 o.hide_render = True
                 hidden_lash.append(o)
 
-    scene.render.engine = "CYCLES"
-    scene.cycles.device = "CPU"
+    try:
+        from murim_auto_tailor.stage_a_adaptive_bake import _enable_cycles_gpu
+        _enable_cycles_gpu(scene)
+    except Exception:
+        scene.render.engine = "CYCLES"
+        scene.cycles.device = "CPU"
     scene.cycles.samples = 28
     scene.cycles.use_denoising = True
     scene.cycles.transparent_max_bounces = 32
