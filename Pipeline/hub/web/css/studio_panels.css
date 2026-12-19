@@ -213,7 +213,20 @@
   box-shadow: 0 3px 12px rgba(0, 0, 0, 0.42);
   display: block;
 }
-.gallery-cap { padding: 8px 10px; font-size: 11px; font-weight: 600; color: var(--text-primary); }
+.gallery-cap { padding: 8px 10px 4px; font-size: 11px; font-weight: 600; color: var(--text-primary); }
+.gallery-subcap { padding: 0 10px 8px; font-size: 10px; font-family: var(--font-mono); color: var(--text-muted); }
+.qa-group-title {
+  margin: 12px 0 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gold);
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: 4px;
+}
+.qa-group-title:first-child { margin-top: 2px; }
+.qa-archive-body { display: flex; flex-direction: column; gap: 6px; }
 
 .qa-proof-hero {
   background: #10131a;

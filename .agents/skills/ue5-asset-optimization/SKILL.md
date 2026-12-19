@@ -78,7 +78,7 @@ Every character texture MUST stream with full mipmaps (**`0` `NoMipmaps`, `0` `N
 | :--- | :---: | :--- | :--- |
 | **Grooms (`161` tex)** | **`225.25 MB`** | `Hair_Attr <= 2048` (`Tangent <= 512`), `Beard`/`Goatee_Attr <= 1024` (`Tangent <= 256`), `Mustache`/`Eyebrows_Attr <= 512` (`Tangent <= 256`), `ScalpRoot` & `Eyelashes <= 512`; all `Attr`/`Tangent` linear (`sRGB = False`, `TC_BC7` / `TC_Masks`); visual-QA exceptions ONLY in `DOCUMENTED_EXCEPTIONS` | `Pipeline/scripts/ue5/check_groom_texture_budget.py` (`161/161 PASS`) |
 | **Skin & Eyes (`63` tex)** | **`156.92 MB`** | Head/Body base `2048`, Body Age Normals capped **`<= 1024`** (`-8 MB`), Eye Atlas **`1024`** (`3.33 MB`), `BrowLOD2` 4-ch mask `512` | Mipmap/streaming & `MaxTextureSize` audit |
-| **Outfit Set (`20` tex/set)** | **`46.70 MB`** | Hero slots (`Torso`, `Legs`, `Head`) `2048` (`4K→2K` SSAA); compact slots (`Hands`, `Feet`) `1024–2048`; DirectX `-Y` Normal, Linear `TC_Masks` `ORM` & `TintMask` | Blender Stage-A Bake + UE import check |
+| **Outfit Set (`20` tex/set)** | **`46.70 MB`** | Hero slots (`Torso`, `Legs`, `Head`) `2048` (`4K→2K` SSAA); compact mirrored slots (`Hands`, `Feet`) `1024` (`2K→1K` SSAA); DirectX `-Y` Normal, Linear `TC_Masks` `ORM` & `TintMask` | Blender Stage-A Bake + UE import check |
 
 - **Two-Tier Groom Atlas & 2× SSAA Policy:**
   - *Existing Epic MetaHuman Grooms:* Keep per-style UV layouts; apply non-destructive UE `MaxTextureSize` caps (UE performs SSAA downsampling from 4K source and strips source data at Cook so shipped builds stay lean).

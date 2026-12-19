@@ -90,6 +90,8 @@ class LiveWorkspaceWatcher:
             self._paths.manifests_root,
             self._paths.content_root / "Outfits",
             self._paths.content_root / "Mutable",
+            self._paths.content_root / "Characters" / "Grooms",
+            self._paths.content_root / "Animations",
         ):
             if folder.is_dir():
                 obs.schedule(handler, str(folder), recursive=True)

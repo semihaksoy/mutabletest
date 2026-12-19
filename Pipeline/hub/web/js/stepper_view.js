@@ -16,9 +16,11 @@
     transfer_male_to_female: "M→F Transfer",
     generate_dye_tintmask: "Gen TintMask",
     generate_bvh_masks: "Gen Masks",
+    generate_clip_volumes: "Build ClipVol",
     register_outfit_child_co: "Register CO",
     reimport_masks_ue5: "Re-Import CO",
     run_mask_qa_48: "48-Case QA",
+    run_cloth_qa_ue5: "Cloth & LOD QA",
     run_haircard_qa: "AAA Gate QA",
   };
 
@@ -46,28 +48,44 @@
 
     if (detail.kind === "outfit" && detail.genders && detail.genders.male) {
       const right = el("div", "file-btns");
-      const maleRun = findRunningJob(jobs, detail.id, "generate_bvh_masks", "/ male");
-      const femRun = findRunningJob(jobs, detail.id, "generate_bvh_masks", "/ female");
+      const maskStage = (detail.stages || []).find((s) => s.id === "bvh_masks");
+      const usesClipVol = maskStage && maskStage.action_id === "generate_clip_volumes";
       const coRun = findRunningJob(jobs, detail.id, "register_outfit_child_co");
 
-      const bm = Icons.createButton(
-        `btn btn-xs ${maleRun ? "btn-running" : "btn-ghost"}`,
-        maleRun ? "spinner" : "mask",
-        maleRun ? "Male Masks..." : "Male Masks",
-        maleRun ? "spin" : "ico-blender"
-      );
-      bm.onclick = () => maleRun ? onOpenLogs(maleRun.id) : onRunAction(detail.id, "generate_bvh_masks", { gender: "male" });
-      right.appendChild(bm);
-
-      if (detail.genders.female) {
-        const bf = Icons.createButton(
-          `btn btn-xs ${femRun ? "btn-running" : "btn-ghost"}`,
-          femRun ? "spinner" : "mask",
-          femRun ? "Female Masks..." : "Female Masks",
-          femRun ? "spin" : "ico-blender"
+      if (usesClipVol) {
+        const cvRun = findRunningJob(jobs, detail.id, "generate_clip_volumes");
+        const bcv = Icons.createButton(
+          `btn btn-xs ${cvRun ? "btn-running" : "btn-ghost"}`,
+          cvRun ? "spinner" : "mask",
+          cvRun ? "ClipVolumes..." : "Build 3D ClipVol",
+          cvRun ? "spin" : "ico-blender"
         );
-        bf.onclick = () => femRun ? onOpenLogs(femRun.id) : onRunAction(detail.id, "generate_bvh_masks", { gender: "female" });
-        right.appendChild(bf);
+        bcv.onclick = () => cvRun
+          ? onOpenLogs(cvRun.id)
+          : onRunAction(detail.id, "generate_clip_volumes", maskStage.action_params || {});
+        right.appendChild(bcv);
+      } else {
+        const maleRun = findRunningJob(jobs, detail.id, "generate_bvh_masks", "/ male");
+        const femRun = findRunningJob(jobs, detail.id, "generate_bvh_masks", "/ female");
+        const bm = Icons.createButton(
+          `btn btn-xs ${maleRun ? "btn-running" : "btn-ghost"}`,
+          maleRun ? "spinner" : "mask",
+          maleRun ? "Male Masks..." : "Male Masks",
+          maleRun ? "spin" : "ico-blender"
+        );
+        bm.onclick = () => maleRun ? onOpenLogs(maleRun.id) : onRunAction(detail.id, "generate_bvh_masks", { gender: "male" });
+        right.appendChild(bm);
+
+        if (detail.genders.female) {
+          const bf = Icons.createButton(
+            `btn btn-xs ${femRun ? "btn-running" : "btn-ghost"}`,
+            femRun ? "spinner" : "mask",
+            femRun ? "Female Masks..." : "Female Masks",
+            femRun ? "spin" : "ico-blender"
+          );
+          bf.onclick = () => femRun ? onOpenLogs(femRun.id) : onRunAction(detail.id, "generate_bvh_masks", { gender: "female" });
+          right.appendChild(bf);
+        }
       }
 
       const bco = Icons.createButton(

@@ -23,6 +23,8 @@ class FileEntry(BaseModel):
     is_image: bool = False
     is_blend: bool = False
     slot_hint: str = ""
+    sheet_tier: str = ""
+    sheet_group: str = ""
 
 
 class StageInfo(BaseModel):
@@ -75,6 +77,7 @@ class AssetDetail(AssetSummary):
     manifest: dict[str, Any] = Field(default_factory=dict)
     files: dict[str, list[FileEntry]] = Field(default_factory=dict)
     qa_summary: dict[str, Any] | None = None
+    cloth_qa_summary: dict[str, Any] | None = None
 
 
 class JobRecord(BaseModel):

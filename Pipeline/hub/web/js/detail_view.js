@@ -11,56 +11,6 @@
     return n;
   }
 
-  function cleanImageTitle(filename, assetName) {
-    let base = filename.replace(/\.[^.]+$/, "");
-    if (/^reference_.*_master$/i.test(base)) return "Master Reference Sheet";
-    base = base
-      .replace(/^reference_/i, "Reference — ")
-      .replace(/_4view_sheet$/i, " — 4-View Sheet")
-      .replace(/([a-z])([A-Z])/g, "$1 $2")
-      .replace(/_/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-    if (assetName) {
-      const escaped = assetName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      base = base.replace(new RegExp(`^${escaped}\\s+`, "i"), "");
-    }
-    return base.replace(/\b([a-z])/g, (m) => m.toUpperCase()).replace(/\bQa\b/g, "QA").replace(/\b4-view\b/gi, "4-View");
-  }
-
-  function renderGalleryPanel(title, images, cacheToken, onLightbox, assetName) {
-    const panel = el("div", "panel");
-    const head = el("div", "panel-head");
-    head.appendChild(el("div", "panel-title", `${title} (${images.length})`));
-    panel.appendChild(head);
-
-    if (images.length) {
-      const sorted = images.slice().sort((a, b) => {
-        const am = /master|front|turnaround/i.test(a.name) ? 0 : 1;
-        const bm = /master|front|turnaround/i.test(b.name) ? 0 : 1;
-        return am - bm || a.name.localeCompare(b.name);
-      });
-      const grid = el("div", "gallery-grid");
-      for (const imgEntry of sorted) {
-        const tile = el("div", "gallery-tile");
-        const box = el("div", "gallery-img-box");
-        const img = document.createElement("img");
-        img.src = global.PipelineApi.fileUrl(imgEntry.rel_path, cacheToken);
-        img.alt = imgEntry.name;
-        img.loading = "lazy";
-        box.appendChild(img);
-        tile.appendChild(box);
-        tile.appendChild(el("div", "gallery-cap", cleanImageTitle(imgEntry.name, assetName)));
-        tile.onclick = () => onLightbox(imgEntry.name, img.src);
-        grid.appendChild(tile);
-      }
-      panel.appendChild(grid);
-    } else {
-      panel.appendChild(el("div", "detail-desc", "No images in this section yet."));
-    }
-    return panel;
-  }
-
   function renderDropzone(assetId, onUpload) {
     const Icons = global.PipelineIcons;
     const dz = el("div", "dropzone");
@@ -85,59 +35,6 @@
       if (f) onUpload(assetId, f);
     };
     return dz;
-  }
-
-  function renderQaTab(detail, cacheToken, handlers) {
-    const wrap = el("div", "");
-    wrap.style.display = "flex";
-    wrap.style.flexDirection = "column";
-    wrap.style.gap = "16px";
-
-    const panel = el("div", "panel");
-    const head = el("div", "panel-head");
-    head.appendChild(el("div", "panel-title", "Automated Verification & Proof Sheets"));
-
-    const qaRight = el("div", "file-btns");
-    if (detail.qa_summary && detail.qa_summary.total_tests) {
-      const ok = detail.qa_summary.failed_tests === 0;
-      const passed = detail.qa_summary.total_tests - detail.qa_summary.failed_tests;
-      qaRight.appendChild(el("span", `badge badge-${ok ? "pass" : "fail"}`, `${passed}/${detail.qa_summary.total_tests} PASS`));
-    }
-    if (detail.kind === "outfit") {
-      const Icons = global.PipelineIcons;
-      const btn = Icons.createButton("btn btn-xs btn-primary", "qa", "Run 48-Case Mask & Anim QA", "");
-      btn.onclick = () => handlers.onRunAction(detail.id, "run_mask_qa_48", {});
-      qaRight.appendChild(btn);
-    } else if (detail.kind === "groom") {
-      const Icons = global.PipelineIcons;
-      const btn = Icons.createButton("btn btn-xs btn-primary", "spark", "Run 10-Gate Haircard QA", "");
-      btn.onclick = () => handlers.onRunAction(detail.id, "run_haircard_qa", {});
-      qaRight.appendChild(btn);
-    }
-    head.appendChild(qaRight);
-    panel.appendChild(head);
-
-    const qaImgs = (detail.files.qa || []).filter((f) => f.is_image);
-    if (qaImgs.length) {
-      const primary = qaImgs[0];
-      const heroBox = el("div", "qa-proof-hero");
-      const img = document.createElement("img");
-      img.src = global.PipelineApi.fileUrl(primary.rel_path, cacheToken);
-      img.alt = primary.name;
-      heroBox.appendChild(img);
-      heroBox.appendChild(el("div", "gallery-cap", `${cleanImageTitle(primary.name, detail.name)} (Click to enlarge)`));
-      heroBox.onclick = () => handlers.onLightbox(primary.name, img.src);
-      panel.appendChild(heroBox);
-      if (qaImgs.length > 1) {
-        wrap.appendChild(panel);
-        wrap.appendChild(renderGalleryPanel("Additional QA Captures", qaImgs.slice(1), cacheToken, handlers.onLightbox, detail.name));
-        return wrap;
-      }
-    } else {
-      panel.appendChild(el("div", "detail-desc", "No QA proof sheets captured for this asset yet."));
-    }
-    wrap.appendChild(panel);
-    return wrap;
   }
 
   const BACK_LABELS = {
@@ -302,16 +199,22 @@
     } else if (state.detailTab === "parts") {
       canvas.appendChild(global.PipelinePartsView.render(d, state.slotFilter, state.cacheToken, handlers));
     } else if (state.detailTab === "concepts") {
-      const cImgs = (d.files.concepts || []).filter((f) => f.is_image);
-      const cp = renderGalleryPanel("Concept & 4-View Reference Sheets", cImgs, state.cacheToken, handlers.onLightbox, d.name);
+      const QaView = global.PipelineQaView;
+      const allCImgs = (d.files.concepts || []).filter((f) => f.is_image);
+      const primaryC = allCImgs.filter((f) => f.sheet_tier !== "archive");
+      const archiveC = allCImgs.filter((f) => f.sheet_tier === "archive");
+      const cp = QaView.renderGalleryPanel("Concept & 4-View Reference Sheets", primaryC, state.cacheToken, handlers.onLightbox, d.name, true);
       cp.appendChild(renderDropzone(d.id, handlers.onUploadConcept));
       canvas.appendChild(cp);
+      if (archiveC.length) {
+        canvas.appendChild(QaView.renderArchiveGallery("Raw Reference Sources & Split Views", archiveC, state.cacheToken, handlers.onLightbox, d.name));
+      }
       const tImgs = (d.files.textures || []).filter((f) => f.is_image);
       if (tImgs.length) {
-        canvas.appendChild(renderGalleryPanel("Source PBR & RGB TintMask Textures", tImgs, state.cacheToken, handlers.onLightbox, d.name));
+        canvas.appendChild(QaView.renderGalleryPanel("Source PBR & RGB TintMask Textures", tImgs, state.cacheToken, handlers.onLightbox, d.name, false));
       }
     } else if (state.detailTab === "qa") {
-      canvas.appendChild(renderQaTab(d, state.cacheToken, handlers));
+      canvas.appendChild(global.PipelineQaView.renderQaTab(d, state.cacheToken, handlers));
     }
   }
 

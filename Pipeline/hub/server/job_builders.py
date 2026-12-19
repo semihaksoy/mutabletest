@@ -107,8 +107,17 @@ def build_job_command(
 
     if action_id == "generate_clip_volumes":
         script = paths.scripts_root / "blender" / "generate_clip_volumes.py"
-        genders = str(params.get("genders", "M,F")).upper()
-        slots = str(params.get("slots", "UnderTorso,UnderLegs,UnderFeet"))
+        genders_cfg = detail.manifest.get("genders", {})
+        inferred_g = [c for k, c in (("male", "M"), ("female", "F")) if genders_cfg.get(k, {}).get("enabled")]
+        slot_map = {"torso": "UnderTorso", "legs": "UnderLegs", "feet": "UnderFeet"}
+        inferred_s: list[str] = []
+        for gcfg in genders_cfg.values():
+            for sk in gcfg.get("mask_names", {}):
+                mapped = slot_map.get(str(sk).lower())
+                if mapped and mapped not in inferred_s:
+                    inferred_s.append(mapped)
+        genders = str(params.get("genders") or (",".join(inferred_g) if inferred_g else "M,F")).upper()
+        slots = str(params.get("slots") or (",".join(inferred_s) if inferred_s else "UnderTorso,UnderLegs,UnderFeet"))
         cmd = [
             str(paths.blender_exe), "--background", "--python", str(script), "--",
             "--set", opt_name, "--slots", slots, "--genders", genders,

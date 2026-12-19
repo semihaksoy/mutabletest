@@ -84,6 +84,7 @@ def create_asset_scaffold(paths: PipelinePaths, req: CreateAssetRequest) -> dict
     for sub in ("concepts", "source", "textures", "exports", "qa"):
         (raw_dir / sub).mkdir(parents=True, exist_ok=True)
     if req.kind == "outfit":
+        (raw_dir / "exports" / "ClipVolumes").mkdir(parents=True, exist_ok=True)
         (raw_dir / "exports" / "Masks").mkdir(parents=True, exist_ok=True)
 
     manifest = {

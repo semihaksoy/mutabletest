@@ -134,7 +134,7 @@ def test_new_stage_actions_and_job_builders():
     c_actions = {s["id"]: s["action_id"] for s in crimson["stages"]}
     assert c_actions["female_source"] == "transfer_male_to_female"
     assert c_actions["textures"] == "generate_dye_tintmask"
-    assert c_actions["bvh_masks"] == "generate_bvh_masks"
+    assert c_actions["bvh_masks"] == "generate_clip_volumes"
     assert c_actions["ue_import"] == "reimport_masks_ue5"
     assert c_actions["qa_gate"] == "run_mask_qa_48"
     assert c_actions["cloth_qa"] == "run_cloth_qa_ue5"

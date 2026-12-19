@@ -66,7 +66,7 @@ When unsure of any RNA property or operator argument in Blender 5.2, introspect 
 ## 3. Unreal Engine 5.9 Skeletal Clothing Export & Python Rules
 
 - **Scene units:** Metric, scale `1.0` (meters).
-- **FBX Exporter settings (`0.01`-scale `male_mh_base.blend` / `female_mh_base.blend` `root` rig — 92 Blender / 93 UE5 bones):**
+- **FBX Exporter settings (`0.01`-scale `Outfit_Template_{M,F}.blend` / `{male,female}_mh_base.blend` `root` rig — 92 Blender / 93 UE5 bones):**
   - `apply_unit_scale = True`
   - `apply_scale_options = 'FBX_SCALE_NONE'` *(CRITICAL for `0.01`-scale UE5 `*_mh_base` rigs! Use `'FBX_SCALE_UNITS'` ONLY for `1.0`-scale static meshes / non-Murim armatures.)*
   - `axis_forward = '-Z'`, `axis_up = 'Y'`

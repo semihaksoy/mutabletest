@@ -9,10 +9,21 @@ from typing import Any
 
 from .config import PipelinePaths
 from .models import AssetDetail, AssetSummary, FileEntry, SlotCard
+from .sheet_rules import (
+    classify_concept_files,
+    classify_qa_files,
+    filter_groom_ue_assets,
+    pick_primary_thumbnail,
+    summarize_cloth_qa_reports,
+)
 from .stage_rules import compute_anim_stages, compute_groom_stages, compute_outfit_stages, summarize_stages
 
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
-SLOT_TOKENS = ("head", "torso", "hands", "legs", "feet", "scalp", "ponytail", "bangs")
+SLOT_TOKENS = (
+    "head", "torso", "hands", "legs", "feet",
+    "scalp", "ponytail", "bangs", "crown_nape",
+    "locomotion", "combat", "interactions",
+)
 SLOT_LABELS = {
     "head": "Headgear",
     "torso": "Torso / Robe",
@@ -22,6 +33,7 @@ SLOT_LABELS = {
     "scalp": "Scalp Cap",
     "ponytail": "Ponytail",
     "bangs": "Bangs / Fringe",
+    "crown_nape": "Crown / Nape",
     "locomotion": "Locomotion",
     "combat": "Combat",
     "interactions": "Interactions",
@@ -105,24 +117,13 @@ def _read_cloth_qa_reports(paths: PipelinePaths, qa_entries: list[FileEntry]) ->
     return reports
 
 
-def _pick_thumbnail(concepts: list[FileEntry], qa_files: list[FileEntry]) -> str:
-    imgs = [e for e in concepts if e.is_image]
-    for e in imgs:
-        if any(k in e.name.lower() for k in ("master", "concept", "front", "turnaround")):
-            return e.rel_path
-    if imgs:
-        return imgs[0].rel_path
-    qa_imgs = [e for e in qa_files if e.is_image]
-    return qa_imgs[0].rel_path if qa_imgs else ""
-
-
 def _build_slot_cards(slots: list[str], files: dict[str, list[FileEntry]]) -> list[SlotCard]:
     cards: list[SlotCard] = []
     for slot in slots:
         def _match(entry: FileEntry) -> bool:
             return entry.slot_hint == slot or slot in entry.name.lower() or slot in entry.short_dir.lower()
 
-        c_imgs = [e for e in files["concepts"] if e.is_image and _match(e)]
+        c_imgs = [e for e in files["concepts"] if e.is_image and e.sheet_tier != "archive" and _match(e)]
         src = [e for e in files["source"] if _match(e)]
         exp = [e for e in files["exports"] if _match(e)]
         tex = [e for e in files["textures"] if _match(e)]
@@ -162,18 +163,23 @@ def _build_asset_detail(paths: PipelinePaths, manifest_path: Path) -> AssetDetai
             "ue_assets": _collect_files(paths, ue_dir, ue_dir, "ue_assets"),
         }
         qa_summary = None
+        cloth_qa_summary = None
         stages = compute_anim_stages(files)
     else:
+        ue_entries = _collect_files(paths, ue_dir, ue_dir, "ue_assets")
+        if kind == "groom":
+            ue_entries = filter_groom_ue_assets(ue_entries, manifest)
         files = {
-            "concepts": _collect_files(paths, raw_dir / "concepts", raw_dir, "concepts"),
+            "concepts": classify_concept_files(_collect_files(paths, raw_dir / "concepts", raw_dir, "concepts")),
             "source": _collect_files(paths, raw_dir / "source", raw_dir, "source"),
             "textures": _collect_files(paths, raw_dir / "textures", raw_dir, "textures"),
             "exports": _collect_files(paths, raw_dir / "exports", raw_dir, "exports"),
-            "qa": _collect_files(paths, raw_dir / "qa", raw_dir, "qa"),
-            "ue_assets": _collect_files(paths, ue_dir, ue_dir, "ue_assets"),
+            "qa": classify_qa_files(_collect_files(paths, raw_dir / "qa", raw_dir, "qa"), kind),
+            "ue_assets": ue_entries,
         }
         qa_summary = _read_latest_qa_json(paths, files["qa"])
         cloth_qa_reports = _read_cloth_qa_reports(paths, files["qa"]) if kind == "outfit" else []
+        cloth_qa_summary = summarize_cloth_qa_reports(cloth_qa_reports) if kind == "outfit" else None
         stages = (
             compute_outfit_stages(manifest, files, qa_summary, cloth_qa_reports=cloth_qa_reports)
             if kind == "outfit"
@@ -191,7 +197,7 @@ def _build_asset_detail(paths: PipelinePaths, manifest_path: Path) -> AssetDetai
         description=manifest.get("description", ""),
         overall_state=overall,
         progress_pct=pct,
-        thumbnail_rel=_pick_thumbnail(files["concepts"], files["qa"]),
+        thumbnail_rel=pick_primary_thumbnail(files["concepts"], files["qa"]),
         tags=list(manifest.get("tags", [])),
         genders={g: bool(cfg.get("enabled", False)) for g, cfg in manifest.get("genders", {}).items()},
         counts={k: len(v) for k, v in files.items()},
@@ -206,6 +212,7 @@ def _build_asset_detail(paths: PipelinePaths, manifest_path: Path) -> AssetDetai
         manifest=manifest,
         files=files,
         qa_summary=qa_summary,
+        cloth_qa_summary=cloth_qa_summary,
     )
 
 

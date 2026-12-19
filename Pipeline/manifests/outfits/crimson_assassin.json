@@ -3,7 +3,7 @@
   "name": "Crimson Assassin",
   "kind": "outfit",
   "category": "Light Armor / Robe",
-  "description": "Flagship 5-piece Murim assassin set with Chaos Cloth lower skirt, 3-ch RGB dye TintMask, Male/Female parity, and verified BVH 5-ray cone RemoveMesh masks.",
+  "description": "Flagship 5-piece Murim assassin set with Chaos Cloth lower skirt (LOD 0/1 700v proxy), 3-ch RGB dye TintMask, Male/Female parity, and LOD 0-3 watertight 3D SM_ClipVol body masking.",
   "raw_dir_rel": "RawAssets/03_Outfits/CrimsonAssassin",
   "ue_content_dir_rel": "Content/MurimSim/Outfits/CrimsonAssassin",
   "genders": {
@@ -19,9 +19,9 @@
         "feet": "SK_M_Feet_CrimsonAssassin"
       },
       "mask_names": {
-        "torso": "SK_Mask_CrimsonAssassin_UnderTorso_M",
-        "legs": "SK_Mask_CrimsonAssassin_UnderLegs_M",
-        "feet": "SK_Mask_CrimsonAssassin_UnderFeet_M"
+        "torso": "SM_ClipVol_CrimsonAssassin_UnderTorso_M",
+        "legs": "SM_ClipVol_CrimsonAssassin_UnderLegs_M",
+        "feet": "SM_ClipVol_CrimsonAssassin_UnderFeet_M"
       },
       "ue_co_asset": "/Game/MurimSim/Mutable/CO_MurimBase_Male"
     },
@@ -37,14 +37,14 @@
         "feet": "SK_F_Feet_CrimsonAssassin"
       },
       "mask_names": {
-        "torso": "SK_Mask_CrimsonAssassin_UnderTorso_F",
-        "legs": "SK_Mask_CrimsonAssassin_UnderLegs_F",
-        "feet": "SK_Mask_CrimsonAssassin_UnderFeet_F"
+        "torso": "SM_ClipVol_CrimsonAssassin_UnderTorso_F",
+        "legs": "SM_ClipVol_CrimsonAssassin_UnderLegs_F",
+        "feet": "SM_ClipVol_CrimsonAssassin_UnderFeet_F"
       },
       "ue_co_asset": "/Game/MurimSim/Mutable/CO_MurimBase_Female"
     }
   },
   "slots": ["head", "torso", "hands", "legs", "feet"],
-  "tags": ["ChaosCloth", "RGBDye", "BVHMasks", "Verified48"],
+  "tags": ["ChaosCloth", "RGBDye", "ClipVolumes3D", "Verified48"],
   "ue_option_name": "CrimsonAssassin"
 }

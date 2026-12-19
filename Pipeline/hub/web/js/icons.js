@@ -42,9 +42,11 @@
     transfer_male_to_female: "transfer",
     generate_dye_tintmask: "palette",
     generate_bvh_masks: "mask",
+    generate_clip_volumes: "mask",
     register_outfit_child_co: "cube",
     reimport_masks_ue5: "import",
     run_mask_qa_48: "qa",
+    run_cloth_qa_ue5: "qa",
     run_haircard_qa: "spark",
   };
 
@@ -52,9 +54,11 @@
     transfer_male_to_female: "ico-blender",
     generate_dye_tintmask: "ico-gold",
     generate_bvh_masks: "ico-blender",
+    generate_clip_volumes: "ico-blender",
     register_outfit_child_co: "ico-ue5",
     reimport_masks_ue5: "ico-ue5",
     run_mask_qa_48: "ico-qa",
+    run_cloth_qa_ue5: "ico-qa",
     run_haircard_qa: "ico-qa",
   };
 

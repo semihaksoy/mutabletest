@@ -20,7 +20,8 @@
   function isArchiveSource(f) {
     const dir = (f.short_dir || "").toLowerCase();
     const name = (f.name || "").toLowerCase();
-    return dir.includes("raw") || dir.includes("bake") || name.includes("_baked") || name.includes("highpoly") || name.startsWith("raw_");
+    return dir.includes("raw") || dir.includes("bake") || name.includes("_baked")
+      || name.includes("highpoly") || name.startsWith("raw_") || name.startsWith("_staging");
   }
 
   function isUeTexture(f) {
@@ -160,8 +161,8 @@
     const table = el("div", "file-table");
     let shown = 0;
     shown += appendGroup(table, "Master Blender Assembly Scenes", masterScenes, cacheToken, handlers);
-    shown += appendGroup(table, "Exports & BVH RemoveMesh Masks", exportsList, cacheToken, handlers);
-    shown += appendGroup(table, "UE 5.9 Meshes, Materials & Masks", ueCore, cacheToken, handlers);
+    shown += appendGroup(table, "Exports & 3D ClipVolumes / Masks", exportsList, cacheToken, handlers);
+    shown += appendGroup(table, "UE 5.9 Meshes, Materials & ClipVolumes", ueCore, cacheToken, handlers);
     if (!shown) {
       table.appendChild(el("div", "detail-desc", "No active working files linked to this part yet."));
     }
