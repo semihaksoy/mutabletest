@@ -61,7 +61,7 @@ Authoritative performance & LOD standard for **`MutableSample`** targeting an **
 - **Authoring & Rigging Rules:** Keep `bSyncAttachParentLOD = false`, NEVER auto-decimate haircard grooms, and NEVER remove `M_MurimChar_Teeth` SSS at LOD 0. *(For haircard authoring, KawaiiPhysics re-bind, and Hybrid Fit QA see [murim-char-haircard](../murim-char-haircard/SKILL.md).)*
 
 ### C. Outfits — Unified `M_MurimOutfit_PBR` + 3D `SM_ClipVol_*` Masking
-- **`M_MurimOutfit_PBR` across ALL 4 LODs:** Already ultra-lean (**4 samplers**, 100% hardware mipmap streaming). **DO NOT** create a separate `M_MurimOutfit_LOD3_Crowd` shader (unnecessary shader permutation / maintenance overhead).
+- **`M_MurimOutfit_PBR` across ALL 4 LODs:** Ultra-lean (**4 per-outfit + 2 shared `512px` seamless detail normals** `/Game/MurimSim/Outfits/Shared/T_Shared_{LinenWeave,LeatherGrain}_N` + zone `Specular_R/G/B`, `0` extra per-outfit files, 100% hardware mipmap streaming). **DO NOT** create a separate `M_MurimOutfit_LOD3_Crowd` shader (unnecessary shader permutation / maintenance overhead).
 - **3D Watertight `SM_ClipVol_*` (`ClipWithMesh`):** Clips covered `BodySkin` triangles across **LOD 0, 1, 2, AND 3** (`RequiredTags = ("BaseBodySkin")`), cutting clothed LOD 1–3 tris by **24–39%** with zero poke-through *(authoring & CO wiring spec: [murim-char-clothing-fit](../murim-char-clothing-fit/SKILL.md))*.
 
 ### D. Physics LOD Caps (`0.00 ms` CPU at LOD 2 & LOD 3)

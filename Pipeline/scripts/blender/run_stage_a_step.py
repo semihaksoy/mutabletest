@@ -192,6 +192,12 @@ def _run_step4(args: argparse.Namespace) -> dict[str, Any]:
         lp, hp, args.tex_dir, args.tex_prefix,
         qa_dir=args.qa_dir or args.out_dir,
         preset=args.preset,
+        zone_profiles=args.zone_profiles,
+        tintmask_path=args.tintmask,
+        synthesize_flat_roughness=args.synthesize_flat_roughness,
+        metallic_cleanup=args.metallic_cleanup,
+        clamp_albedo_bounds=args.clamp_albedo_bounds,
+        tame_bright_neons=args.tame_bright_neons,
         bake_res=args.bake_res,
         final_res=args.final_res,
         run_bake=not args.no_bake,
@@ -204,6 +210,7 @@ def _run_step4(args: argparse.Namespace) -> dict[str, Any]:
         "ok": bool(res.get("pass")),
         "step": "4",
         "blocking_reasons": res.get("blocking_reasons", []),
+        "pbr_diagnostics": (res.get("metrics") or {}).get("pbr_diagnostics", {}),
         "cert_path": res.get("cert_path"),
         "sheets": res.get("sheets", {}),
         "saved_blend_mb": saved.get("size_mb") if saved else None,
@@ -258,6 +265,12 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--tex-prefix", default=None)
     p.add_argument("--qa-dir", default=None)
     p.add_argument("--preset", default="fabric")
+    p.add_argument("--zone-profiles", default=None)
+    p.add_argument("--tintmask", default=None)
+    p.add_argument("--synthesize-flat-roughness", action="store_true")
+    p.add_argument("--metallic-cleanup", choices=["passthrough", "zero_all", "zero_dielectric_zones"], default="passthrough")
+    p.add_argument("--clamp-albedo-bounds", action="store_true")
+    p.add_argument("--tame-bright-neons", action="store_true")
     p.add_argument("--bake-res", type=int, default=4096)
     p.add_argument("--final-res", type=int, default=2048)
     p.add_argument("--no-bake", action="store_true")
