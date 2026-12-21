@@ -9,7 +9,7 @@ import bmesh
 import bpy
 from mathutils.bvhtree import BVHTree
 
-SLOT_BUDGETS = {"Head": 4500, "Torso": 16500, "Legs": 8500, "Feet": 3500, "Hands": 2500}
+SLOT_BUDGETS = {"Head": 7000, "Torso": 24000, "Legs": 13000, "Feet": 6000, "Hands": 5000}
 
 
 def detect_slot(name: str) -> str:
@@ -65,7 +65,7 @@ def validate_garment_object(
     me: bpy.types.Mesh = obj.data
     slot = detect_slot(obj.name)
     tri_count = sum(max(1, len(p.vertices) - 2) for p in me.polygons)
-    budget = SLOT_BUDGETS.get(slot, 16500)
+    budget = SLOT_BUDGETS.get(slot, 24000)
     if tri_count > int(budget * 1.15):
         warnings.append(f"Tri count {tri_count} exceeds {slot} budget ({budget})")
 

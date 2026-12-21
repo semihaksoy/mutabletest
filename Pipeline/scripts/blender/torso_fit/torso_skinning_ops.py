@@ -27,8 +27,17 @@ def skin_torso_body_parity(
     clavicle_bridge_frac: float = 0.40,
     cloth_material_index: int = 1,
     armpit_smooth_iters: int = 28,
+    consolidate_rear_shoulder_slots: bool = False,
+    lock_cloth_seam_pelvis: bool = False,
 ) -> dict[str, int]:
-    """Pure KDTree bare-body weight parity (incl. hand_l/r & neck_01/02) + C1 ribcage batwing taper + upperarm-safe clavicle bridge + 100% pelvis Chaos Cloth."""
+    """Pure KDTree bare-body weight parity (incl. hand_l/r & neck_01/02) + C1 ribcage batwing taper + upperarm-safe clavicle bridge + 100% pelvis Chaos Cloth.
+
+    Opt-in flags (default=False, agent-supervised only):
+      - consolidate_rear_shoulder_slots: fold spine_03 -> spine_04 in the rear-shoulder ring (keeps spine_05 intact)
+        to prevent 6-bone UE5 top-4 truncation cliffs on high-scye armpits.
+      - lock_cloth_seam_pelvis: lock ALL vertices touching cloth_material_index (including the shared waist seam)
+        to pelvis=1.0 to eliminate >5% Chaos Cloth waist-seam taffy stretch while keeping Cloth_Skirt on pure cloth only.
+    """
     from murim_auto_tailor.mcp_fitting import lock_vertices_to_bones
     from murim_auto_tailor.mcp_weights_qa import _smooth_vgroup_matrix
 
@@ -145,6 +154,19 @@ def skin_torso_body_parity(
                     acc[k] *= (1.0 - frac)
                 acc[cb_name] = acc.get(cb_name, 0.0) + frac
 
+        if consolidate_rear_shoulder_slots and acc.get("spine_03", 0.0) > 1e-5 and "spine_04" in allowed:
+            wy_ok = float(smoothstep(-0.025, 0.015, p.y))
+            w_s3 = float(
+                smoothstep(0.140, 0.172, abs(p.x))
+                * (1.0 - smoothstep(0.213, 0.245, abs(p.x)))
+                * smoothstep(1.225, 1.260, p.z)
+                * (1.0 - smoothstep(1.415, 1.450, p.z))
+            ) * wy_ok
+            if w_s3 > 0.01:
+                dv = acc["spine_03"] * w_s3
+                acc["spine_03"] -= dv
+                acc["spine_04"] = acc.get("spine_04", 0.0) + dv
+
         items = sorted(acc.items(), key=lambda kv: -kv[1])[:4]
         s_val = sum(val for _, val in items) or 1.0
         items = [(k, val / s_val) for k, val in items if (val / s_val) >= 0.005] or [("spine_04", 1.0)]
@@ -170,7 +192,10 @@ def skin_torso_body_parity(
         _smooth_vgroup_matrix(ob, arm, elbow_mask, iters=5, alpha=0.32, max_influences=4)
 
     pure_cloth = sorted(cloth_v - soft_v)
-    if pure_cloth:
+    all_cloth = sorted(cloth_v)
+    if lock_cloth_seam_pelvis and all_cloth:
+        lock_vertices_to_bones(ob, all_cloth, {"pelvis": 1.0})
+    elif pure_cloth:
         lock_vertices_to_bones(ob, [vi for vi in pure_cloth if V[vi, 2] < pel_z + 0.015], {"pelvis": 1.0})
         waist_seam = (V[:, 2] >= pel_z + 0.005) & (V[:, 2] <= pel_z + 0.065) & (np.abs(V[:, 0]) < ua_x + 0.154)
         _smooth_vgroup_matrix(ob, arm, waist_seam, iters=4, alpha=0.35, max_influences=4)
@@ -201,4 +226,7 @@ def skin_torso_body_parity(
     arm_mod.object = arm
     arm_mod.use_deform_preserve_volume = False
     bpy.context.view_layer.update()
-    return {"cloth_pelvis_verts": len(pure_cloth), "armpit_smoothed": int(armpit_mask.sum())}
+    return {
+        "cloth_pelvis_verts": len(all_cloth) if lock_cloth_seam_pelvis else len(pure_cloth),
+        "armpit_smoothed": int(armpit_mask.sum()),
+    }

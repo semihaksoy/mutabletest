@@ -36,8 +36,9 @@ def _parse_args() -> argparse.Namespace:
     p.add_argument("--gender", default="M", choices=("M", "F"), help="Gender suffix (M or F)")
     p.add_argument("--master-blend", default="", help="Optional override for destination master .blend")
     p.add_argument("--export-fbx", action="store_true", help="Export UE 5.9 skeletal mesh FBX to exports/")
-    p.add_argument("--export-clipvol", action="store_true", help="Build watertight 3D SM_ClipVol_* FBX and run rim-margin gate")
+    p.add_argument("--export-clipvol", action="store_true", help="Build (Feet) or audit (other slots) watertight 3D SM_ClipVol_* FBX")
     p.add_argument("--clipvol-inset-cm", type=float, default=3.6, help="Inset below open boundary loop (cm)")
+    p.add_argument("--skip-rig-qa", action="store_true", help="Run Standards + UV hard gate only (skip 13-pose Rig/Chaos Cloth QA)")
     p.add_argument("--cleanup-wip", action="store_true", help="Delete --wip-blend after verified promotion and export")
     p.add_argument("--dry-run", action="store_true", help="Print planned paths without running Blender ops")
     return p.parse_args(argv)
@@ -219,79 +220,12 @@ def export_slot_fbx(master_blend: Path, obj_name: str, out_fbx: Path) -> dict[st
 def export_feet_clipvol(
     master_blend: Path, obj_name: str, gender: str, out_fbx: Path, garment_fbx: Path, inset_cm: float
 ) -> dict[str, Any]:
-    import bmesh
-    import bpy
-
     script_dir = Path(__file__).resolve().parent
     if str(script_dir) not in sys.path:
         sys.path.insert(0, str(script_dir))
-    from generate_clip_volumes import audit_clip_volume_rim_margin
+    from slot_export_gates import export_feet_clipvol as _export_feet_clipvol
 
-    bpy.ops.wm.open_mainfile(filepath=str(master_blend))
-    body = bpy.data.objects.get("SK_Male_MH_Body" if gender == "M" else "SK_Female_MH_Body")
-    garment = bpy.data.objects.get(obj_name)
-    if body is None or garment is None:
-        raise RuntimeError(f"Missing base body or {obj_name} in {master_blend}")
-
-    bm_g = bmesh.new()
-    bm_g.from_mesh(garment.data)
-    bm_g.transform(garment.matrix_world)
-    bnd_zs = [v.co.z for e in bm_g.edges if e.is_boundary for v in e.verts]
-    g_top_z = max(v.co.z for v in bm_g.verts)
-    bm_g.free()
-    cut_z = (min(bnd_zs) if bnd_zs else g_top_z - 0.025) - (inset_cm / 100.0)
-    if not (0.05 < cut_z < 0.45):
-        raise RuntimeError(f"Feet ClipVol cut_z sanity check FAILED: {cut_z:.3f} m")
-
-    bm = bmesh.new()
-    bm.from_mesh(body.data)
-    bm.transform(body.matrix_world)
-    bmesh.ops.delete(bm, geom=[f for f in bm.faces if max(v.co.z for v in f.verts) > cut_z], context="FACES")
-    loose = [v for v in bm.verts if not v.link_faces]
-    if loose:
-        bmesh.ops.delete(bm, geom=loose, context="VERTS")
-
-    me = bpy.data.meshes.new(out_fbx.stem)
-    bm.to_mesh(me)
-    bm.free()
-    cv = bpy.data.objects.new(out_fbx.stem, me)
-    bpy.context.scene.collection.objects.link(cv)
-    bpy.ops.object.select_all(action="DESELECT")
-    cv.select_set(True)
-    bpy.context.view_layer.objects.active = cv
-
-    sol = cv.modifiers.new("Solidify", "SOLIDIFY")
-    sol.thickness, sol.offset, sol.use_even_offset = 0.022, 0.0, True
-    bpy.ops.object.modifier_apply(modifier=sol.name)
-
-    rem = cv.modifiers.new("Remesh", "REMESH")
-    rem.mode, rem.voxel_size = "VOXEL", 0.007
-    bpy.ops.object.modifier_apply(modifier=rem.name)
-
-    if len(cv.data.polygons) > 1800:
-        dec = cv.modifiers.new("Decimate", "DECIMATE")
-        dec.ratio = 1800.0 / float(len(cv.data.polygons))
-        bpy.ops.object.modifier_apply(modifier=dec.name)
-
-    bm_c = bmesh.new()
-    bm_c.from_mesh(cv.data)
-    b_edges = sum(1 for e in bm_c.edges if e.is_boundary)
-    nm_edges = sum(1 for e in bm_c.edges if not e.is_manifold)
-    tris = sum(len(f.verts) - 2 for f in bm_c.faces)
-    bm_c.free()
-
-    out_fbx.parent.mkdir(parents=True, exist_ok=True)
-    bpy.ops.export_scene.fbx(
-        filepath=str(out_fbx), use_selection=True, object_types={"MESH"},
-        mesh_smooth_type="FACE", apply_scale_options="FBX_SCALE_NONE", axis_forward="-Y", axis_up="Z",
-    )
-    rim_audit = audit_clip_volume_rim_margin(out_fbx, garment_fbx, min_inset_cm=3.0)
-    return {
-        "fbx": str(out_fbx), "tris": tris, "cut_z_cm": round(cut_z * 100.0, 2),
-        "boundary_edges": b_edges, "non_manifold_edges": nm_edges,
-        "watertight": (b_edges == 0 and nm_edges == 0), "rim_margin_audit": rim_audit,
-        "pass": (b_edges == 0 and nm_edges == 0 and bool(rim_audit.get("pass"))),
-    }
+    return _export_feet_clipvol(master_blend, obj_name, gender, out_fbx, garment_fbx, inset_cm)
 
 
 def main() -> None:
@@ -307,20 +241,31 @@ def main() -> None:
     out_clipvol = outfit_dir / "exports" / "ClipVolumes" / f"SM_ClipVol_{args.set_name}_Under{args.slot}_{args.gender}.fbx"
 
     if args.dry_run:
-        print("PIPELINE_RESULT:" + json.dumps({"ok": True, "dry_run": True, "object": obj_name, "master_blend": str(master_blend), "out_fbx": str(out_fbx), "out_clipvol": str(out_clipvol)}))
+        print("PIPELINE_RESULT:" + json.dumps({"ok": True, "dry_run": True, "qa_gate_enabled": True, "run_rig_qa": not args.skip_rig_qa, "object": obj_name, "master_blend": str(master_blend), "out_fbx": str(out_fbx), "out_clipvol": str(out_clipvol)}))
         return
     if not wip_blend.is_file():
         raise FileNotFoundError(f"WIP blend not found: {wip_blend}")
+
+    script_dir = Path(__file__).resolve().parent
+    if str(script_dir) not in sys.path:
+        sys.path.insert(0, str(script_dir))
+    from slot_export_gates import audit_existing_clipvol, run_pre_export_qa_gate
+
+    qa_gate = run_pre_export_qa_gate(wip_blend, obj_name, args.gender, args.slot, run_rig_qa=not args.skip_rig_qa)
+    if not qa_gate["pass"]:
+        print("PIPELINE_RESULT:" + json.dumps({"ok": False, "hard_failed": True, "stage": "promote_fitted_slot", "object": obj_name, "qa_gate": qa_gate, "wip_cleaned": False}))
+        raise SystemExit(1)
 
     promo = promote_slot(wip_blend, master_blend, template_blend, obj_name, args.gender, args.slot)
     fbx_res = export_slot_fbx(master_blend, obj_name, out_fbx) if args.export_fbx else None
     cv_res = None
     if args.export_clipvol:
-        if args.slot != "Feet":
-            raise NotImplementedError("Auto ClipVol export currently supports Feet; use generate_clip_volumes.py for other slots.")
         if not out_fbx.is_file():
             raise RuntimeError("--export-clipvol requires --export-fbx (or existing garment FBX).")
-        cv_res = export_feet_clipvol(master_blend, obj_name, args.gender, out_clipvol, out_fbx, args.clipvol_inset_cm)
+        if args.slot == "Feet":
+            cv_res = export_feet_clipvol(master_blend, obj_name, args.gender, out_clipvol, out_fbx, args.clipvol_inset_cm)
+        else:
+            cv_res = audit_existing_clipvol(out_clipvol, out_fbx, min_inset_cm=3.0)
 
     ok = (fbx_res is None or fbx_res["pass"]) and (cv_res is None or cv_res["pass"])
     wip_cleaned = False
@@ -330,7 +275,7 @@ def main() -> None:
         if wip_blend.parent.name == "_wip" and not any(wip_blend.parent.iterdir()):
             wip_blend.parent.rmdir()
 
-    print("PIPELINE_RESULT:" + json.dumps({"ok": ok, "stage": "promote_fitted_slot", "promotion": promo, "fbx": fbx_res, "clipvol": cv_res, "wip_cleaned": wip_cleaned}))
+    print("PIPELINE_RESULT:" + json.dumps({"ok": ok, "hard_failed": not ok, "stage": "promote_fitted_slot", "qa_gate": qa_gate, "promotion": promo, "fbx": fbx_res, "clipvol": cv_res, "wip_cleaned": wip_cleaned}))
     if not ok:
         raise SystemExit(1)
 
