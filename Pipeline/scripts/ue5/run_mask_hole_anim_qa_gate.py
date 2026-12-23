@@ -1,4 +1,4 @@
-"""48-scenario Leave-One-Out + Live Animated + Extreme Physique Mask-Boundary QA Gate (UE 5.9).
+"""54-scenario Leave-One-Out + Live Animated + 5-Extreme-Physique Mask-Boundary QA Gate (UE 5.9).
 Exports: main. Emits PIPELINE_RESULT:<json>.
 """
 from __future__ import annotations
@@ -68,8 +68,11 @@ ANIM_TESTS = [
 ]
 
 PHYSIQUE_TESTS = [
-    ("NoHeadNoHands_Lean",  ("None", OUTFIT, "None", OUTFIT, OUTFIT), 0.0,  0.15),
-    ("NoHeadNoHands_Titan", ("None", OUTFIT, "None", OUTFIT, OUTFIT), 0.95, 1.00),
+    ("NoHeadNoHands_Lean",         ("None", OUTFIT, "None", OUTFIT, OUTFIT), 0.0, 0.0),
+    ("NoHeadNoHands_LeanAthletic", ("None", OUTFIT, "None", OUTFIT, OUTFIT), 0.0, 1.0),
+    ("NoHeadNoHands_Heroic",       ("None", OUTFIT, "None", OUTFIT, OUTFIT), 0.5, 1.0),
+    ("NoHeadNoHands_Heavy",        ("None", OUTFIT, "None", OUTFIT, OUTFIT), 1.0, 0.0),
+    ("NoHeadNoHands_Titan",        ("None", OUTFIT, "None", OUTFIT, OUTFIT), 1.0, 1.0),
 ]
 
 report = {{"outfit": OUTFIT, "genders": {{}}, "total_tests": 0, "failed_tests": 0, "failures": [], "rigid_pen_fails": []}}

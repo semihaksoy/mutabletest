@@ -77,6 +77,7 @@ FMurimClothing3DAuditReport UMurimClothingAuditLibrary::AuditLiveSkeletalMesh3D(
 	Ctx.SkelMesh = SkelMesh;
 	Ctx.World = SkelComp->GetWorld();
 	Ctx.LOD0 = &LOD0;
+	Ctx.ActiveLodIdx = ActiveLodIdx;
 	Ctx.PosVB = &PosVB;
 	Ctx.SkinWeightBuf = SkinWeightBuf;
 	Ctx.IndexBuf = IndexBuf;

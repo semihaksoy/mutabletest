@@ -243,9 +243,11 @@ def main() -> None:
             src = in_dir / f"SK_Mask_{args.set_name}_{key}.fbx"
             asset_name = f"SM_ClipVol_{args.set_name}_{key}"
             dst = out_dir / f"{asset_name}.fbx"
-            thick = args.torso_thickness if "torso" in slot.lower() else args.limbs_thickness
-            vox = args.feet_voxel if "feet" in slot.lower() else args.default_voxel
-            t_faces = args.feet_target_faces if "feet" in slot.lower() else args.default_target_faces
+            is_hands = "hands" in slot.lower()
+            is_feet = "feet" in slot.lower()
+            thick = args.torso_thickness if ("torso" in slot.lower() or is_hands) else args.limbs_thickness
+            vox = 0.006 if is_hands else (args.feet_voxel if is_feet else args.default_voxel)
+            t_faces = args.feet_target_faces if (is_feet or is_hands) else args.default_target_faces
             if not src.is_file():
                 missing.append(str(src))
             plan.append((key, src, dst, asset_name, thick, vox, t_faces))

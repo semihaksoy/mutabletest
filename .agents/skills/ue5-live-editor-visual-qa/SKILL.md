@@ -24,7 +24,11 @@ Always verify visual fidelity inside the **live interactive Unreal Engine 5.9 Ed
 3. **Async CO Compilation Gate (CRITICAL):**
    - `co_sub.compile_customizable_object(co, True)` is **asynchronous**!
    - ALWAYS `await` compile completion before saving packages (`dirty = 0`) or entering PIE — otherwise PIE renders stale CO data or crashes on mid-compile meshes.
-4. **Before Committing / Closing Session:**
+4. **PIE-Mode Save Guard, MCP Python Hygiene & Heavy Auto-LOD Timeouts:**
+   - **Exit PIE Before Saving:** UE 5.9 rejects `save_loaded_asset` / `save_dirty_packages` while PIE is running (`The Editor is currently in a play mode`). Always call `les.editor_request_end_play()` and wait for `not les.is_in_play_in_editor()` BEFORE saving assets.
+   - **MCP Python Top-Level Imports:** Keep all `import` statements at the top level of UE MCP `exec_python` scripts (inline imports inside blocks raise `ValueError: imports must be at the top level of the script`).
+   - **Heavy Base Auto-LOD Rebuilds (`bRemapMorphTargets = True`):** Rebuilding LOD 1–3 across 75–78 morph targets on `SK_Male_MH` / `SK_Female_MH` takes several minutes per mesh — run one gender per MCP call with `timeout >= 600 s` instead of batching both in a single 360 s call.
+5. **Before Committing / Closing Session:**
    - Save all modified packages (`dirty = 0`), exit PIE cleanly, and close `UnrealEditor.exe` (`exit code 0`) before running final git checks or `--build`.
 
 ---
@@ -36,9 +40,9 @@ Never fight the Studio Lobby's native C++ watchdog or camera initialization:
 1. **Always Drive State Through `MurimLobbyUIBridge` (NEVER Raw `body.play_animation()`):**
    - `EnsureStudioAnimationIntact` in `Source/MutableSample/UI/MurimLobbyWebUI_CameraAndAnim.cpp` detects and resets direct `body.play_animation(...)` calls!
    - Always drive animations, scrubbing, physique, gender, outfit slots, LOD preview (`ForceLOD 0/1/2/3/Auto`), and lighting presets through **`MurimLobbyUIBridge`** (`SelectAnimation`, `ScrubAnimation`, `SetPhysique`, etc.).
-2. **Explicit `CameraActor_0` Aiming on Fresh PIE Boot:**
-   - On fresh PIE boot, `CameraActor_0` starts at `pitch = -82.2°` (pointing at the pedestal edge!) until the Lobby WebBrowser overlay finishes mounting.
-   - Always position and orient `CameraActor_0` explicitly via `unreal.MathLibrary.find_look_at_rotation(cam_pos, target_pos)` before calling `CaptureActiveViewportToPng`.
+2. **Drive `StudioCam` (`CameraActor_0`) Through `MurimLobbyUIBridge` (NEVER Fight the Tick Overwrite!):**
+   - In `Lvl_MurimLobby` PIE, `UMurimLobbyWebUISubsystem::UpdateViewportCameraControls` **overwrites `CameraActor_0` location & rotation every tick** (direct `set_actor_location_and_rotation` calls snap right back, e.g., locking onto the helmet top!).
+   - Always frame Lobby shots via **`MurimLobbyUIBridge`**: `SetCameraPreset("body"|"head")`, `SetCameraOrbit(yaw, pitch)` (**positive `pitch` (`+45..+55°`) = top-down looking DOWN into boot/collar mouths**; negative `pitch` = bottom-up!), and `cam_comp.set_field_of_view(fov)`, then wait **`~1.0 s`** for `FInterpTo` smoothing to settle before calling `CaptureActiveViewportToPng`. (Reserve explicit `unreal.MathLibrary.find_look_at_rotation(cam_pos, target_pos)` strictly for non-Lobby maps or before the Lobby subsystem mounts.)
 3. **UE 5.9 Python `Rotator` Keyword-Arg Guard:**
    - Positional args of `unreal.Rotator(a, b, c)` are **`(roll, pitch, yaw)`** — passing `(0, 75, 0)` tilts the character sideways! ALWAYS use keyword args: `unreal.Rotator(roll=0.0, pitch=0.0, yaw=75.0)`.
 4. **Zero Editor Chrome:**
@@ -67,7 +71,8 @@ $py = "Pipeline\.venv\Scripts\python.exe"
 & $py Pipeline/scripts/ue5/run_groom_fit_audit.py
 & $py Pipeline/scripts/ue5/run_hair_runtime_qa_gate.py
 
-# 4. Outfit 48-Scenario Mask-Hole & Live Dynamic Chaos Cloth (Male/Female + ForcedLOD=1 + Cross-Set) QA:
+# 4. Outfit Surface X-Ray (BC7/Mask/3D UV-Seam/GBuffer) + 48-Scenario Mask & 22-Scenario Chaos Cloth QA:
+& $py Pipeline/scripts/ue5/run_outfit_surface_qa.py --outfit Ronin --slot Torso
 & $py Pipeline/scripts/ue5/run_mask_hole_anim_qa_gate.py --outfit CrimsonAssassin
 & $py Pipeline/scripts/ue5/run_cpp_clothing_audit_ue5.py --outfit CrimsonAssassin --gender both
 ```
@@ -86,5 +91,8 @@ Reject and fix via the owning skill immediately if ANY of the following appear i
 6. **Floating Haircard Roots / Bald Scalp Patches:** Confirmed visually on Neutral Studio Contact Sheets across `Base`, `SubId_Mix`, `Heavy_Wide`, `Gaunt_Narrow` (NEVER prune from 3D numbers alone!) → fix via [murim-char-haircard](../murim-char-haircard/SKILL.md) (`seat_haircards_to_head.py`).
 7. **Z-Fighting, Inverted Normals or Open Seam Slivers:** Coplanar inner/outer cloth flicker, dark inside-out cuffs, or bare-skin slivers under bloused cuffs/waistbands from low/bottom-up angles → fix via [murim-char-clothing-fit](../murim-char-clothing-fit/SKILL.md).
 8. **Texture Mipmap / Streaming Violations:** Any `NoMipmaps = True` or `NeverStream = True`, or any groom exceeding LOD 0 caps → fix via [ue5-asset-optimization](../ue5-asset-optimization/SKILL.md).
-9. **CO Graph Warnings or Unsaved State:** Any `"Node contains deprecated pins"` warning on `CO_MurimBase_{Male,Female}`, or `dirty != 0` packages left unsaved → fix via [ue5-asset-optimization](../ue5-asset-optimization/SKILL.md) & §1.3 above.
-10. **Framing / Evidence Integrity:** Never sign off from an angled pedestal edge, tiny unreadable thumbnail, or single static A-Pose when motion/LOD behavior changed — always produce clear multi-LOD / animated comparison proof sheets (e.g., `Pipeline/qa/groom_fit/`).
+9. **Material Presets, Rigid Helmets, `ClipMorph` Cuffs & LOD 1–3 Morph Collapse:**
+   - **Matte/Plastic Metal, Stray Chrome Crumbs, UV-Seam Breaks or Missing `512px` Detail:** Verify `UseMaterialPresets = 1.0`, `FullPBRMicroAlbedoScale > 0`, `TC_BC7` on Full PBR `BC`, `0` unpainted black `(0,0,0)` pixels in `TintMask`, and inspect `run_outfit_surface_qa.py` 4×4 `Lit/Unlit/Metallic/Roughness` X-Ray sheet via `read_file` → fix via [murim-char-clothing-fit/references/qa_and_rig_gates.md](../murim-char-clothing-fit/references/qa_and_rig_gates.md).
+   - **Rigid Helmet Warping / `ClipMorph` Cuff Gaps or Creases:** Verify rigid `FullFaceHelmet` brims/visors stay undistorted under Titan Heavy (`0.95/0.95`) + Face Morphs (`Color.R = 0.0` + `Mesh Reshape` bypass), and verify smooth gap-free/crease-free `Pants↔Feet` & `NormalSleeves↔Hands` tuck-in on BOTH same-set and cross-set combos → fix via [murim-char-clothing-fit/references/ue5_mutable_layering.md](../murim-char-clothing-fit/references/ue5_mutable_layering.md).
+   - **Animation Clip / LOD 1–3 Morph Collapse:** Verify physique/face/`Fit_*` morphs hold pixel-identically when switching animation clips (`Stand Idle` ↔ `Walk`) and stepping `ForceLOD 0 → 1 → 2 → 3` (`bRemapMorphTargets = True` + `States["Body"].RuntimeParameters`) → fix via [ue5-asset-optimization](../ue5-asset-optimization/SKILL.md).
+10. **CO Graph Warnings, Unsaved State & Evidence Integrity:** Zero `"Node contains deprecated pins"` warnings, `dirty == 0` packages after exiting PIE, and clear multi-LOD / animated comparison proof sheets (e.g., `Pipeline/qa/groom_fit/`) — never sign off from an angled pedestal edge, tiny thumbnail, or single static A-Pose when motion/LOD behavior changed.

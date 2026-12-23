@@ -43,17 +43,25 @@ namespace MurimAuditInternal
 		}
 	}
 
-	EMurimGarmentLayer ClassifySectionLayer(const USkeletalMesh* SkelMesh, const FSkelMeshRenderSection& Sec, FString& OutSlotName, FString& OutMatName)
+	EMurimGarmentLayer ClassifySectionLayer(const USkeletalMesh* SkelMesh, const FSkelMeshRenderSection& Sec, FString& OutSlotName, FString& OutMatName, int32 ActiveLodIdx)
 	{
 		OutSlotName = TEXT("");
 		OutMatName = TEXT("");
 		const TArray<FSkeletalMaterial>& Mats = SkelMesh->GetMaterials();
-		if (Mats.IsValidIndex(Sec.MaterialIndex))
+		int32 MatIdx = Sec.MaterialIndex;
+		if (const FSkeletalMeshLODInfo* LodInfo = SkelMesh->GetLODInfo(ActiveLodIdx))
 		{
-			OutSlotName = Mats[Sec.MaterialIndex].MaterialSlotName.ToString();
-			if (Mats[Sec.MaterialIndex].MaterialInterface)
+			if (LodInfo->LODMaterialMap.IsValidIndex(Sec.MaterialIndex) && LodInfo->LODMaterialMap[Sec.MaterialIndex] != INDEX_NONE)
 			{
-				OutMatName = Mats[Sec.MaterialIndex].MaterialInterface->GetName();
+				MatIdx = LodInfo->LODMaterialMap[Sec.MaterialIndex];
+			}
+		}
+		if (Mats.IsValidIndex(MatIdx))
+		{
+			OutSlotName = Mats[MatIdx].MaterialSlotName.ToString();
+			if (Mats[MatIdx].MaterialInterface)
+			{
+				OutMatName = Mats[MatIdx].MaterialInterface->GetName();
 			}
 		}
 
@@ -110,6 +118,8 @@ namespace MurimAuditInternal
 		if (B == TEXT("spine_03"))   { OutChildName = FName(TEXT("spine_04"));   return FName(TEXT("spine_03")); }
 		if (B == TEXT("spine_04"))   { OutChildName = FName(TEXT("spine_05"));   return FName(TEXT("spine_04")); }
 		if (B == TEXT("spine_05"))   { OutChildName = FName(TEXT("neck_01"));    return FName(TEXT("spine_05")); }
+		if (B == TEXT("neck_01"))    { OutChildName = FName(TEXT("neck_02"));    return FName(TEXT("neck_01")); }
+		if (B == TEXT("neck_02"))    { OutChildName = FName(TEXT("head"));       return FName(TEXT("neck_02")); }
 		if (B == TEXT("clavicle_l")) { OutChildName = FName(TEXT("upperarm_l")); return FName(TEXT("clavicle_l")); }
 		if (B == TEXT("clavicle_r")) { OutChildName = FName(TEXT("upperarm_r")); return FName(TEXT("clavicle_r")); }
 

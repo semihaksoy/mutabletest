@@ -164,10 +164,22 @@ def _run_step2(args: argparse.Namespace) -> dict[str, Any]:
     lp_uv = _import_mesh(args.lp_uv, args.lp_name)
     lp_clean = _import_mesh(args.lp_clean, args.lp_name) if args.lp_clean else None
     repack_res = repack_uv_clean_seams(lp_uv) if args.repack_seams else None
-    res = run_step2_uv_gate(lp_uv, lp_clean, args.out_dir, args.prefix, min_quad_pct=args.min_quad_pct)
+    waive_list = [r.strip() for r in (args.waive_uv_rules or "").split(",") if r.strip()]
+    res = run_step2_uv_gate(
+        lp_uv, lp_clean, args.out_dir, args.prefix,
+        slot=args.slot, min_quad_pct=args.min_quad_pct,
+        allow_center_front_seam=args.allow_center_front_seam,
+        waive_rules=waive_list, waive_reason=args.waive_reason,
+    )
     if args.out_blend:
         save_lightweight_lp_blend(lp_uv, args.out_blend, qa_dir_to_clean=args.out_dir)
-    return {"ok": bool(res.get("pass")), "step": "2", "repack": repack_res, "blocking_reasons": res.get("blocking_reasons", []), "cert_path": res.get("cert_path"), "sheets": res.get("sheets", {})}
+    return {
+        "ok": bool(res.get("pass")), "step": "2", "repack": repack_res,
+        "blocking_reasons": res.get("blocking_reasons", []),
+        "warnings": res.get("warnings", []),
+        "waived_rules": res.get("waived_rules", []),
+        "cert_path": res.get("cert_path"), "sheets": res.get("sheets", {}),
+    }
 
 
 def _run_step3(args: argparse.Namespace) -> dict[str, Any]:
@@ -260,6 +272,9 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--lp-pbr", default=None)
     p.add_argument("--min-quad-pct", type=float, default=99.0)
     p.add_argument("--repack-seams", action="store_true")
+    p.add_argument("--allow-center-front-seam", action="store_true")
+    p.add_argument("--waive-uv-rules", default="")
+    p.add_argument("--waive-reason", default="")
     p.add_argument("--expected-tex-res", type=int, default=4096)
     p.add_argument("--tex-dir", default=None)
     p.add_argument("--tex-prefix", default=None)

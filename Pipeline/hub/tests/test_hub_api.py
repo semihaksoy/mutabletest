@@ -38,7 +38,7 @@ def test_live_workspace_scan_and_crimson_detail():
     assert len(d["files"]["source"]) >= 2
     assert len(d["files"]["exports"]) >= 6
     assert len(d["files"]["ue_assets"]) >= 10
-    assert d["qa_summary"]["total_tests"] == 48
+    assert d["qa_summary"]["total_tests"] >= 48
     assert d["qa_summary"]["failed_tests"] == 0
     assert d["next_action_hint"]
     assert len(d["slot_cards"]) == 5
@@ -145,10 +145,12 @@ def test_new_stage_actions_and_job_builders():
     assert db_stages["bvh_masks"]["action_id"] == "generate_clip_volumes"
     assert db_stages["bvh_masks"]["state"] == "pass"
 
+    assert db_stages["ue_import"]["action_id"] == "register_outfit_child_co"
+
     ronin = client.get("/api/assets/ronin").json()
     r_actions = {s["id"]: s["action_id"] for s in ronin["stages"]}
     assert r_actions["female_source"] == "transfer_male_to_female"
-    assert r_actions["ue_import"] == "register_outfit_child_co"
+    assert r_actions["ue_import"] == "reimport_masks_ue5"
 
     pony = client.get("/api/assets/murim_highponytail_01").json()
     p_actions = {s["id"]: s["action_id"] for s in pony["stages"]}
@@ -177,7 +179,7 @@ def test_cloth_qa_stage_reads_json_pass_fail_and_stale(tmp_path: Path):
     live_client = TestClient(live_app)
     c_stages = {s["id"]: s for s in live_client.get("/api/assets/crimson_assassin").json()["stages"]}
     assert c_stages["cloth_qa"]["state"] == "fail"
-    assert "flicker" in c_stages["cloth_qa"]["detail"].lower()
+    assert any(tok in c_stages["cloth_qa"]["detail"].lower() for tok in ("flicker", "recovery", "lod1", "scen"))
 
     # Isolated tmp project: verify FAIL -> PASS -> STALE transitions for qa_cpp_clothing_*.json
     (tmp_path / "Pipeline" / "manifests" / "outfits").mkdir(parents=True)

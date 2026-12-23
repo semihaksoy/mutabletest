@@ -254,7 +254,11 @@ FString UMurimLobbyUIBridge::SetGender(const FString& Gender)
 				}
 			}
 		}
-		static const TCHAR* SharedColors[] = { TEXT("DyePrimaryRGB"), TEXT("DyeSecondaryRGB"), TEXT("DyeAccentRGB") };
+		static const TCHAR* SharedColors[] = {
+			TEXT("DyePrimaryRGB"), TEXT("DyeSecondaryRGB"), TEXT("DyeAccentRGB"),
+			TEXT("LowerDyePrimaryRGB"), TEXT("LowerDyeSecondaryRGB"), TEXT("LowerDyeAccentRGB"),
+			TEXT("DirtTintRGB"),
+		};
 		for (const TCHAR* P : SharedColors)
 		{
 			if (OldCO->ContainsParameter(P) && TargetCO->ContainsParameter(P))
@@ -262,9 +266,17 @@ FString UMurimLobbyUIBridge::SetGender(const FString& Gender)
 				NewCOI->SetColorParameterSelectedOption(P, OldCOI->GetColorParameterSelectedOption(P));
 			}
 		}
-		if (OldCO->ContainsParameter(TEXT("DyeStrength")) && TargetCO->ContainsParameter(TEXT("DyeStrength")))
+		static const TCHAR* SharedOutfitFloats[] = {
+			TEXT("DyeStrength"), TEXT("LowerDyeStrength"), TEXT("PatternStyle"), TEXT("PatternStrength"),
+			TEXT("PatternTiling"), TEXT("TrimPatternStrength"), TEXT("FabricRoughnessBias"),
+			TEXT("FabricFade"), TEXT("HemDirtAmount"), TEXT("GrungeAmount"),
+		};
+		for (const TCHAR* P : SharedOutfitFloats)
 		{
-			NewCOI->SetFloatParameterSelectedOption(TEXT("DyeStrength"), OldCOI->GetFloatParameterSelectedOption(TEXT("DyeStrength")));
+			if (OldCO->ContainsParameter(P) && TargetCO->ContainsParameter(P))
+			{
+				NewCOI->SetFloatParameterSelectedOption(P, OldCOI->GetFloatParameterSelectedOption(P));
+			}
 		}
 	}
 
@@ -298,22 +310,17 @@ FString UMurimLobbyUIBridge::ApplyDyePreset(float Strength, float R1, float G1, 
 	}
 
 	const float ClampedStr = FMath::Clamp(Strength, 0.0f, 1.0f);
-	if (CO->ContainsParameter(TEXT("DyePrimaryRGB")))
-	{
-		COI->SetColorParameterSelectedOption(TEXT("DyePrimaryRGB"), MurimWebUIInternal::SRGBFloatsToLinear(R1, G1, B1, 1.0f));
-	}
-	if (CO->ContainsParameter(TEXT("DyeSecondaryRGB")))
-	{
-		COI->SetColorParameterSelectedOption(TEXT("DyeSecondaryRGB"), MurimWebUIInternal::SRGBFloatsToLinear(R2, G2, B2, 1.0f));
-	}
-	if (CO->ContainsParameter(TEXT("DyeAccentRGB")))
-	{
-		COI->SetColorParameterSelectedOption(TEXT("DyeAccentRGB"), MurimWebUIInternal::SRGBFloatsToLinear(R3, G3, B3, 1.0f));
-	}
-	if (CO->ContainsParameter(TEXT("DyeStrength")))
-	{
-		COI->SetFloatParameterSelectedOption(TEXT("DyeStrength"), ClampedStr);
-	}
+	const FLinearColor C1 = MurimWebUIInternal::SRGBFloatsToLinear(R1, G1, B1, 1.0f);
+	const FLinearColor C2 = MurimWebUIInternal::SRGBFloatsToLinear(R2, G2, B2, 1.0f);
+	const FLinearColor C3 = MurimWebUIInternal::SRGBFloatsToLinear(R3, G3, B3, 1.0f);
+	if (CO->ContainsParameter(TEXT("DyePrimaryRGB"))) COI->SetColorParameterSelectedOption(TEXT("DyePrimaryRGB"), C1);
+	if (CO->ContainsParameter(TEXT("DyeSecondaryRGB"))) COI->SetColorParameterSelectedOption(TEXT("DyeSecondaryRGB"), C2);
+	if (CO->ContainsParameter(TEXT("DyeAccentRGB"))) COI->SetColorParameterSelectedOption(TEXT("DyeAccentRGB"), C3);
+	if (CO->ContainsParameter(TEXT("DyeStrength"))) COI->SetFloatParameterSelectedOption(TEXT("DyeStrength"), ClampedStr);
+	if (CO->ContainsParameter(TEXT("LowerDyePrimaryRGB"))) COI->SetColorParameterSelectedOption(TEXT("LowerDyePrimaryRGB"), C1);
+	if (CO->ContainsParameter(TEXT("LowerDyeSecondaryRGB"))) COI->SetColorParameterSelectedOption(TEXT("LowerDyeSecondaryRGB"), C2);
+	if (CO->ContainsParameter(TEXT("LowerDyeAccentRGB"))) COI->SetColorParameterSelectedOption(TEXT("LowerDyeAccentRGB"), C3);
+	if (CO->ContainsParameter(TEXT("LowerDyeStrength"))) COI->SetFloatParameterSelectedOption(TEXT("LowerDyeStrength"), ClampedStr);
 	COI->UpdateSkeletalMeshAsync(true, true);
 	return GetFullStateJson();
 }

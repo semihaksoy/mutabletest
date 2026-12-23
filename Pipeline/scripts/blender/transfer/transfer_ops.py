@@ -1,5 +1,5 @@
-"""Core Male -> Female outfit transfer, ROM penetration audit, and UE 5.9 FBX export helpers.
-Exports: find_armature, rename_m_to_f, run_transfer_and_validate, export_female_fbxs
+"""Core Male -> Female outfit transfer, ROM penetration audit, pre-export QA gate, and UE 5.9 FBX export helpers.
+Exports: find_armature, rename_m_to_f, run_transfer_and_validate, run_female_pre_export_gates, export_female_fbxs
 """
 from __future__ import annotations
 
@@ -72,12 +72,51 @@ def run_rom_penetration_audit(
     return rom_audit
 
 
+def _reset_export_state(obj: bpy.types.Object) -> None:
+    if obj.data and obj.data.shape_keys:
+        for kb in obj.data.shape_keys.key_blocks:
+            if kb.name.startswith("Fit_"):
+                kb.value = 0.0
+    for mod in obj.modifiers:
+        if mod.type == "MASK" and any(t in mod.name for t in ("QA_Hide", "Boot", "Glove")):
+            mod.show_viewport = False
+            mod.show_render = False
+
+
+def run_female_pre_export_gates(
+    out_blend: Path, garment_names: list[str], run_rig_qa: bool = True
+) -> dict[str, dict[str, Any]]:
+    """Run canonical slot_export_gates.run_pre_export_qa_gate on every transferred SK_F_* slot."""
+    from slot_export_gates import run_pre_export_qa_gate
+    from transfer.validator import detect_slot
+
+    results: dict[str, dict[str, Any]] = {}
+    for gname in garment_names:
+        slot = detect_slot(gname)
+        results[gname] = run_pre_export_qa_gate(out_blend, gname, "F", slot, run_rig_qa=run_rig_qa)
+    return results
+
+
 def export_female_fbxs(
-    dst_arm: bpy.types.Object, dst_garments: list[bpy.types.Object], fbx_dir: Path
-) -> list[str]:
+    out_blend: Path, garment_names: list[str], fbx_dir: Path
+) -> tuple[list[str], dict[str, dict[str, Any]]]:
+    """Export canonical UE 5.9 SkeletalMesh FBXs from saved Female .blend and certify via audit_ue5_fbx_contract."""
+    from murim_auto_tailor.mcp_bake_export import audit_ue5_fbx_contract
+
+    bpy.ops.wm.open_mainfile(filepath=str(out_blend))
+    dst_arm = find_armature(list(bpy.data.objects))
+    if dst_arm is None:
+        raise RuntimeError(f"Missing root armature in {out_blend}")
+
     fbx_dir.mkdir(parents=True, exist_ok=True)
     exported: list[str] = []
-    for g in dst_garments:
+    contracts: dict[str, dict[str, Any]] = {}
+    for gname in garment_names:
+        g = bpy.data.objects.get(gname)
+        if g is None or g.type != "MESH":
+            continue
+        _reset_export_state(g)
+        g.hide_viewport, dst_arm.hide_viewport = False, False
         bpy.ops.object.select_all(action="DESELECT")
         dst_arm.select_set(True)
         g.select_set(True)
@@ -87,17 +126,28 @@ def export_female_fbxs(
             filepath=str(fbx_p),
             use_selection=True,
             object_types={"ARMATURE", "MESH"},
-            use_mesh_modifiers=False,
+            apply_unit_scale=True,
+            apply_scale_options="FBX_SCALE_NONE",
+            axis_forward="-Z",
+            axis_up="Y",
+            mesh_smooth_type="FACE",
+            use_mesh_modifiers=True,
+            use_triangles=True,
+            use_tspace=True,
             add_leaf_bones=False,
             use_armature_deform_only=False,
-            mesh_smooth_type="FACE",
-            use_tspace=True,
-            apply_scale_options="FBX_SCALE_NONE",
-            path_mode="AUTO",
-            colors_type="LINEAR",
+            primary_bone_axis="Y",
+            secondary_bone_axis="X",
+            armature_nodetype="NULL",
+            bake_anim=False,
         )
         exported.append(str(fbx_p))
-    return exported
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    for fbx_s in exported:
+        fp = Path(fbx_s)
+        contracts[fp.stem] = audit_ue5_fbx_contract(fp)
+    return exported, contracts
 
 
 def run_transfer_and_validate(

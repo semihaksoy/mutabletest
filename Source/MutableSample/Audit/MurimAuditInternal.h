@@ -91,7 +91,8 @@ namespace MurimAuditInternal
 		const USkeletalMesh* SkelMesh,
 		const FSkelMeshRenderSection& Sec,
 		FString& OutSlotName,
-		FString& OutMatName);
+		FString& OutMatName,
+		int32 ActiveLodIdx = 0);
 	FName MapBoneToCanonicalLimbSegment(const FName& BoneName, FName& OutChildName, bool& bOutIsLimb);
 	FVector ClosestPointOnSegment(const FVector& P, const FVector& A, const FVector& B, double& OutT);
 	double SignedDistToCapsule(const FVector& P, const FAuditCapsule& Cap);

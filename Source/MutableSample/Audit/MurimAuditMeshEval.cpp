@@ -168,7 +168,7 @@ namespace MurimAuditPasses
 		{
 			const FSkelMeshRenderSection& Sec = LOD0.RenderSections[SecIdx];
 			FString SlotName, MatName;
-			const EMurimGarmentLayer Layer = ClassifySectionLayer(SkelMesh, Sec, SlotName, MatName);
+			const EMurimGarmentLayer Layer = ClassifySectionLayer(SkelMesh, Sec, SlotName, MatName, Ctx.ActiveLodIdx);
 
 			FMurimSectionAuditInfo SecInfo;
 			SecInfo.SectionIndex = SecIdx;

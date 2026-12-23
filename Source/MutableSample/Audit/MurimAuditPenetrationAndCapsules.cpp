@@ -30,6 +30,7 @@ namespace MurimAuditPasses
 			{ EMurimGarmentLayer::BodySkin, EMurimGarmentLayer::TorsoRigid, false, 70.0f, 165.0f },
 			{ EMurimGarmentLayer::BodySkin, EMurimGarmentLayer::Boots,      false,  0.0f,  48.0f },
 			{ EMurimGarmentLayer::BodySkin, EMurimGarmentLayer::Gloves,     false, 60.0f, 165.0f },
+			{ EMurimGarmentLayer::BodySkin, EMurimGarmentLayer::HeadGear,   false, 130.0f, 195.0f },
 			{ EMurimGarmentLayer::Pants,    EMurimGarmentLayer::Boots,      false,  0.0f,  45.0f }
 		};
 
@@ -169,6 +170,13 @@ namespace MurimAuditPasses
 					else if (Spec.Outer == EMurimGarmentLayer::ClothSkirt)
 					{
 						if (!AB.Contains(TEXT("pelvis")) && !AB.Contains(TEXT("thigh")) && !AB.Contains(TEXT("calf")) && !AB.Contains(TEXT("foot")))
+						{
+							continue;
+						}
+					}
+					else if (Spec.Outer == EMurimGarmentLayer::HeadGear)
+					{
+						if (!AB.Contains(TEXT("neck")) && !AB.Contains(TEXT("head")) && !AB.Contains(TEXT("spine_05")) && !AB.Contains(TEXT("clavicle")))
 						{
 							continue;
 						}

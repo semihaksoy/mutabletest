@@ -11,6 +11,7 @@ namespace MurimAuditPasses
 		USkeletalMesh* SkelMesh = nullptr;
 		UWorld* World = nullptr;
 		const FSkeletalMeshLODRenderData* LOD0 = nullptr;
+		int32 ActiveLodIdx = 0;
 		const FPositionVertexBuffer* PosVB = nullptr;
 		const FSkinWeightVertexBuffer* SkinWeightBuf = nullptr;
 		const FRawStaticIndexBuffer16or32Interface* IndexBuf = nullptr;

@@ -3,14 +3,50 @@
   "name": "Wandering Ronin",
   "kind": "outfit",
   "category": "Martial Wanderer",
-  "description": "5-piece martial wanderer set with Male and Female Blender source fits ready for BVH mask generation and UE5 Child-CO registration.",
+  "description": "5-piece martial wanderer set with FullFaceHelmet, armored gauntlets/greaves, Chaos Cloth lower robe (LOD 0/1 700v proxy), Tier-1 Legs + Full PBR Hero slots, Male/Female parity, and LOD 0-3 watertight 3D SM_ClipVol body masking.",
   "raw_dir_rel": "RawAssets/03_Outfits/Ronin",
   "ue_content_dir_rel": "Content/MurimSim/Outfits/Ronin",
   "genders": {
-    "male": { "enabled": true, "blend_rel": "source/ronin_m.blend", "body_obj": "SK_Male_MH_Body", "slot_objs": {}, "mask_names": {} },
-    "female": { "enabled": true, "blend_rel": "source/ronin_f.blend", "body_obj": "SK_Female_MH_Body", "slot_objs": {}, "mask_names": {} }
+    "male": {
+      "enabled": true,
+      "blend_rel": "source/ronin_m.blend",
+      "body_obj": "SK_Male_MH_Body",
+      "slot_objs": {
+        "head": "SK_M_Head_Ronin",
+        "torso": "SK_M_Torso_Ronin",
+        "hands": "SK_M_Hands_Ronin",
+        "legs": "SK_M_Legs_Ronin",
+        "feet": "SK_M_Feet_Ronin"
+      },
+      "mask_names": {
+        "torso": "SM_ClipVol_Ronin_UnderTorso_M",
+        "hands": "SM_ClipVol_Ronin_UnderHands_M",
+        "legs": "SM_ClipVol_Ronin_UnderLegs_M",
+        "feet": "SM_ClipVol_Ronin_UnderFeet_M"
+      },
+      "ue_co_asset": "/Game/MurimSim/Mutable/CO_MurimBase_Male"
+    },
+    "female": {
+      "enabled": true,
+      "blend_rel": "source/ronin_f.blend",
+      "body_obj": "SK_Female_MH_Body",
+      "slot_objs": {
+        "head": "SK_F_Head_Ronin",
+        "torso": "SK_F_Torso_Ronin",
+        "hands": "SK_F_Hands_Ronin",
+        "legs": "SK_F_Legs_Ronin",
+        "feet": "SK_F_Feet_Ronin"
+      },
+      "mask_names": {
+        "torso": "SM_ClipVol_Ronin_UnderTorso_F",
+        "hands": "SM_ClipVol_Ronin_UnderHands_F",
+        "legs": "SM_ClipVol_Ronin_UnderLegs_F",
+        "feet": "SM_ClipVol_Ronin_UnderFeet_F"
+      },
+      "ue_co_asset": "/Game/MurimSim/Mutable/CO_MurimBase_Female"
+    }
   },
   "slots": ["head", "torso", "hands", "legs", "feet"],
-  "tags": ["InProgress", "MaleFemaleBlend"],
+  "tags": ["ChaosCloth", "RGBDye", "ClipVolumes3D", "FullFaceHelmet", "MaleFemaleBlend"],
   "ue_option_name": "Ronin"
 }

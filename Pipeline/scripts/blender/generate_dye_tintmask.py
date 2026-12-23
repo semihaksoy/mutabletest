@@ -103,12 +103,67 @@ def generate_from_material_id(id_rgb: np.ndarray) -> np.ndarray:
     return np.clip(np.round((f / s) * 255.0), 0, 255).astype(np.uint8)
 
 
-def _process_one(inp: Path, out: Path, mode: str) -> None:
-    arr = _load_rgb_u8(inp)
+def dilate_tintmask_uv_gutter(
+    mask_rgb: np.ndarray, blend_path: Path, mesh_name: str = "", gutter_px: int = 24
+) -> np.ndarray:
+    """Dilate interior UV-island TintMask classes into UV background gutter (prevents red bleed into green/blue straps)."""
+    import bpy
+
+    bpy.ops.wm.open_mainfile(filepath=str(blend_path))
+    obj = bpy.data.objects.get(mesh_name) if mesh_name else None
+    if obj is None:
+        cands = [o for o in bpy.data.objects if o.type == "MESH" and len(o.data.polygons) > 200 and o.data.uv_layers]
+        if not cands:
+            raise RuntimeError(f"No UV-mapped mesh found in {blend_path}")
+        obj = max(cands, key=lambda o: len(o.data.polygons))
+
+    h, w = mask_rgb.shape[0], mask_rgb.shape[1]
+    me = obj.data
+    uv_data = me.uv_layers.active.data
+    uv_mask = np.zeros((h, w), dtype=bool)
+    for poly in me.polygons:
+        pts = [(uv_data[li].uv.x * (w - 1), (1.0 - uv_data[li].uv.y) * (h - 1)) for li in poly.loop_indices]
+        for k in range(1, len(pts) - 1):
+            (x0, y0), (x1, y1), (x2, y2) = pts[0], pts[k], pts[k + 1]
+            minx, maxx = max(0, int(np.floor(min(x0, x1, x2)))), min(w - 1, int(np.ceil(max(x0, x1, x2))))
+            miny, maxy = max(0, int(np.floor(min(y0, y1, y2)))), min(h - 1, int(np.ceil(max(y0, y1, y2))))
+            denom = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
+            if abs(denom) < 1e-8 or maxx < minx or maxy < miny:
+                continue
+            yy, xx = np.mgrid[miny:maxy + 1, minx:maxx + 1]
+            w0 = ((y1 - y2) * (xx - x2) + (x2 - x1) * (yy - y2)) / denom
+            w1 = ((y2 - y0) * (xx - x2) + (x0 - x2) * (yy - y2)) / denom
+            inside = (w0 >= -1e-4) & (w1 >= -1e-4) & ((1.0 - w0 - w1) >= -1e-4)
+            uv_mask[miny:maxy + 1, minx:maxx + 1][inside] = True
+
+    cur_valid = uv_mask.copy()
+    cur_img = np.zeros_like(mask_rgb)
+    cur_img[cur_valid] = mask_rgb[cur_valid]
+    for _ in range(max(1, int(gutter_px))):
+        nv, ni = cur_valid.copy(), cur_img.copy()
+        for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1)):
+            ys0, ys1 = max(0, -dy), h + min(0, -dy)
+            xs0, xs1 = max(0, -dx), w + min(0, -dx)
+            yt0, yt1 = max(0, dy), h + min(0, dy)
+            xt0, xt1 = max(0, dx), w + min(0, dx)
+            can = (~nv[yt0:yt1, xt0:xt1]) & cur_valid[ys0:ys1, xs0:xs1]
+            ni[yt0:yt1, xt0:xt1][can] = cur_img[ys0:ys1, xs0:xs1][can]
+            nv[yt0:yt1, xt0:xt1][can] = True
+        cur_valid, cur_img = nv, ni
+    # Fill remaining distant background with pure Red (0% unpainted black pixels)
+    cur_img[~cur_valid] = [255, 0, 0]
+    return cur_img
+
+
+def _process_one(inp: Path, out: Path, mode: str, blend: str = "", mesh: str = "", gutter_px: int = 24) -> None:
+    inp_abs, out_abs = inp.resolve(), out.resolve()
+    arr = _load_rgb_u8(inp_abs)
     mask = generate_auto_tintmask(arr) if mode == "auto" else generate_from_material_id(arr)
-    _save_rgb_u8(mask, out)
+    if blend:
+        mask = dilate_tintmask_uv_gutter(mask, Path(blend).resolve(), mesh_name=mesh, gutter_px=gutter_px)
+    _save_rgb_u8(mask, out_abs)
     means = mask.mean(axis=(0, 1)) / 255.0
-    print(f"SAVED TintMask ({mode}): {out} [{mask.shape[1]}x{mask.shape[0]}] | R(Prim)={means[0]:.2f} G(Sec)={means[1]:.2f} B(Acc)={means[2]:.2f}")
+    print(f"SAVED TintMask ({mode}{'+uvgutter' if blend else ''}): {out} [{mask.shape[1]}x{mask.shape[0]}] | R={means[0]:.2f} G={means[1]:.2f} B={means[2]:.2f}")
 
 
 def main() -> None:
@@ -119,6 +174,9 @@ def main() -> None:
     p.add_argument("--dir", default="", help="Batch-process all *_BC.png in directory")
     p.add_argument("--suffix", default="_BC.png", help="Input filename suffix for --dir mode")
     p.add_argument("--mode", choices=("auto", "material-id"), default="auto")
+    p.add_argument("--blend", default="", help="Optional .blend path for nearest-texel UV gutter dilation (prevents red bleed)")
+    p.add_argument("--mesh", default="", help="Optional mesh name inside --blend (auto-picks largest UV mesh if empty)")
+    p.add_argument("--gutter-px", type=int, default=24, help="UV gutter dilation pixels when --blend is set")
     args = p.parse_args(argv)
 
     saved: list[str] = []
@@ -126,11 +184,11 @@ def main() -> None:
         d = Path(args.dir)
         for fp in sorted(d.glob(f"*{args.suffix}")):
             out_path = d / (fp.name[:-len(args.suffix)] + "_TintMask.png")
-            _process_one(fp, out_path, args.mode)
+            _process_one(fp, out_path, args.mode, args.blend, args.mesh, args.gutter_px)
             saved.append(str(out_path))
     elif args.input and args.out:
         out_path = Path(args.out)
-        _process_one(Path(args.input), out_path, args.mode)
+        _process_one(Path(args.input), out_path, args.mode, args.blend, args.mesh, args.gutter_px)
         saved.append(str(out_path))
     else:
         raise SystemExit("Provide either --input + --out OR --dir!")

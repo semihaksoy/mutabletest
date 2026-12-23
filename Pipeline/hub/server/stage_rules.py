@@ -127,6 +127,7 @@ def compute_outfit_stages(
     textures = [e for e in files["textures"] if e.is_image]
     bc_textures = [e for e in textures if e.name.lower().endswith("_bc.png")]
     tint_masks = [e for e in textures if "tintmask" in e.name.lower()]
+    util_masks = [e for e in textures if "utilmask" in e.name.lower()]
     clip_vols = [e for e in files["exports"] if e.ext == ".fbx" and ("clipvol" in e.rel_path.lower() or "clipvolumes" in e.rel_path.lower())]
     legacy_masks = [e for e in files["exports"] if e.ext == ".fbx" and "mask" in e.rel_path.lower()]
     has_legacy_manifest = any(
@@ -198,7 +199,8 @@ def compute_outfit_stages(
             qa_reason = "All 48 Leave-One-Out, animated & physique cases passed."
 
     female_state: StageState = "pass" if female_blends else ("na" if not female_enabled else "todo")
-    tex_detail = f"{len(textures)} map(s)" + (f" · {len(tint_masks)} dye" if tint_masks else "") if textures else "No source textures"
+    tex_tags = [t for t in (f"{len(tint_masks)} dye" if tint_masks else "", f"{len(util_masks)} tier1" if util_masks else "") if t]
+    tex_detail = (f"{len(textures)} map(s)" + (f" · {' · '.join(tex_tags)}" if tex_tags else "")) if textures else "No source textures"
 
     cloth_qa_files = [e for e in qa_files if e.ext == ".json" and "qa_cpp_clothing" in e.name.lower()]
     cloth_state, cloth_detail, cloth_reason, cloth_qa_mtime = _evaluate_cloth_qa_stage(

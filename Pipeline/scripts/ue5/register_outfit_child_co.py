@@ -106,7 +106,7 @@ for gkey, gplan in PLAN["genders"].items():
 
 for item in PLAN["textures"]:
     import_tasks.append(_make_tex_task(item["src"], item["dest_path"], item["asset_name"]))
-    tex_targets.append((item["dest_path"], item["asset_name"], item["linear"]))
+    tex_targets.append((item["dest_path"], item["asset_name"], item["linear"], item.get("compression", "")))
 
 if import_tasks:
     asset_tools.import_asset_tasks(import_tasks)
@@ -124,11 +124,19 @@ for dpath, name in mask_targets:
         unreal.EditorAssetLibrary.save_loaded_asset(obj, only_if_is_dirty=False)
         imported_masks.append(f"{{dpath}}/{{name}}")
 
-for dpath, name, is_linear in tex_targets:
+for dpath, name, is_linear, comp in tex_targets:
     tex = unreal.load_asset(f"{{dpath}}/{{name}}")
     if tex:
+        if comp == "TC_BC7":
+            tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_BC7)
+        elif comp == "TC_NORMALMAP":
+            tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
+        elif comp == "TC_MASKS":
+            tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
         if is_linear:
             tex.set_editor_property("srgb", False)
+        tex.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_FROM_TEXTURE_GROUP)
+        tex.set_editor_property("never_stream", False)
         unreal.EditorAssetLibrary.save_loaded_asset(tex, only_if_is_dirty=False)
         imported_textures.append(f"{{dpath}}/{{name}}")
 
@@ -259,12 +267,18 @@ def build_registration_plan(root: Path, cfg: dict[str, Any], manifest: dict[str,
     if tex_dir.is_dir():
         for tf in sorted(tex_dir.glob("*.png")):
             low = tf.stem.lower()
-            is_linear = any(tok in low for tok in ("tintmask", "_orm", "_n", "_normal", "_rough", "_metal"))
+            is_linear = any(tok in low for tok in ("utilmask", "tintmask", "_orm", "_n", "_normal", "_rough", "_metal"))
+            comp = (
+                "TC_BC7" if "utilmask" in low
+                else ("TC_NORMALMAP" if (low.endswith("_n") or "_normal" in low)
+                      else ("TC_MASKS" if ("_orm" in low or "tintmask" in low) else ""))
+            )
             textures_plan.append({
                 "src": str(tf),
                 "dest_path": f"{ue_pkg_root}/Textures",
                 "asset_name": tf.stem,
                 "linear": is_linear,
+                "compression": comp,
             })
 
     return {

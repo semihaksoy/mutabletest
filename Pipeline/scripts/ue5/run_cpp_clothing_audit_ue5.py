@@ -48,14 +48,17 @@ ANIMS = {{
 }}
 
 SCENARIOS = [
-    ("APose_Normal",     0.5, 0.0, None,          0.0, 0.35, unreal.MurimAnimationTier.TIER1_CORE),
-    ("APose_Lean",       0.0, 0.1, None,          0.0, 0.35, unreal.MurimAnimationTier.TIER1_CORE),
-    ("APose_Titan",      0.9, 1.0, None,          0.0, 0.35, unreal.MurimAnimationTier.TIER1_CORE),
-    ("Walk_Live",        0.5, 0.0, "Walk",        0.1, 0.65, unreal.MurimAnimationTier.TIER1_CORE),
-    ("Run_Live",         0.5, 0.0, "Run",         0.0, 0.65, unreal.MurimAnimationTier.TIER1_CORE),
-    ("SitBench_Live",    0.5, 0.0, "SitBench",    0.2, 0.60, unreal.MurimAnimationTier.TIER1_CORE),
-    ("CrouchWalk_Live",  0.5, 0.0, "CrouchWalk",  0.0, 0.65, unreal.MurimAnimationTier.TIER2_DYNAMIC),
-    ("KatanaCombo_Live", 0.5, 0.0, "KatanaCombo", 0.0, 0.70, unreal.MurimAnimationTier.TIER2_DYNAMIC),
+    ("APose_Normal",       0.5, 0.0, None,          0.0, 0.35, unreal.MurimAnimationTier.TIER1_CORE),
+    ("APose_Lean",         0.0, 0.0, None,          0.0, 0.35, unreal.MurimAnimationTier.TIER1_CORE),
+    ("APose_LeanAthletic", 0.0, 1.0, None,          0.0, 0.35, unreal.MurimAnimationTier.TIER1_CORE),
+    ("APose_Heroic",       0.5, 1.0, None,          0.0, 0.35, unreal.MurimAnimationTier.TIER1_CORE),
+    ("APose_Heavy",        1.0, 0.0, None,          0.0, 0.35, unreal.MurimAnimationTier.TIER1_CORE),
+    ("APose_Titan",        1.0, 1.0, None,          0.0, 0.35, unreal.MurimAnimationTier.TIER1_CORE),
+    ("Walk_Live",          0.5, 0.0, "Walk",        0.1, 0.65, unreal.MurimAnimationTier.TIER1_CORE),
+    ("Run_Live",           0.5, 0.0, "Run",         0.0, 0.65, unreal.MurimAnimationTier.TIER1_CORE),
+    ("SitBench_Live",      0.5, 0.0, "SitBench",    0.2, 0.60, unreal.MurimAnimationTier.TIER1_CORE),
+    ("CrouchWalk_Live",    0.5, 0.0, "CrouchWalk",  0.0, 0.65, unreal.MurimAnimationTier.TIER2_DYNAMIC),
+    ("KatanaCombo_Live",   0.5, 0.0, "KatanaCombo", 0.0, 0.70, unreal.MurimAnimationTier.TIER2_DYNAMIC),
 ]
 
 def _enum_opts(co_obj, param_name):
@@ -108,7 +111,7 @@ for gplan in GENDERS_PLAN:
     body_csk.set_customizable_object_instance(coi)
     full_slots = {{p: OUTFIT for p in ("Outfit_Head", "Outfit_Torso", "Outfit_Hands", "Outfit_Legs", "Outfit_Feet")}}
 
-    # 1. Core 8 Live Scenarios (LOD 0)
+    # 1. Core 11 Live Scenarios (LOD 0: 6 A-Pose physique extremes + 5 live animations)
     rows = []
     any_cloth_active = False
     for name, pf, pm, akey, tsec, sim_wait, tier in SCENARIOS:
@@ -119,14 +122,15 @@ for gplan in GENDERS_PLAN:
         d = json.loads(rep.json_report)
         if d.get("cloth_sim_active"):
             any_cloth_active = True
+        pen_fails = [f"{{p['pair']}}({{p['severe']}}v/{{p['max_depth_mm']:.1f}}mm)" for p in d.get("penetration_pairs", []) if not p.get("passed")]
         rows.append({{
-            "scenario": name,
-            "overall_passed": d.get("overall_passed"),
-            "pen_passed": d.get("penetration_passed"),
-            "mask_passed": d.get("mask_boundary_passed"),
-            "a_pose_passed": d.get("a_pose_inflation_passed"),
-            "cloth_sim_active": d.get("cloth_sim_active"),
-            "exposed_mask_verts": d.get("exposed_mask_boundary_verts", 0),
+            "scenario": name, "physique": [pf, pm],
+            "overall_passed": d.get("overall_passed"), "pen_passed": d.get("penetration_passed"),
+            "mask_passed": d.get("mask_boundary_passed"), "a_pose_passed": d.get("a_pose_inflation_passed"),
+            "topo_passed": d.get("topology_stretch_passed"), "cloth_sim_active": d.get("cloth_sim_active"),
+            "static_spikes": d.get("static_spike_count", 0), "exposed_mask_verts": d.get("exposed_mask_boundary_verts", 0),
+            "worst_mask_region": d.get("worst_exposed_mask_region", ""), "failed_pen_pairs": pen_fails,
+            "a_pose_red_caps": d.get("a_pose_red_upper_capsules", 0), "a_pose_inflate_mm": d.get("a_pose_max_outward_inflation_mm", 0.0),
         }})
 
     # 2. LOD & Material Parity Audit

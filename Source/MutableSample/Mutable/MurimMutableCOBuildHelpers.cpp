@@ -108,10 +108,17 @@ namespace MurimMutableCOBuild
 		static const TArray<TPair<FString, float>> HairFloats = { { TEXT("SaltPepper_Mix"), 0.0f } };
 		static const TArray<TPair<FString, FLinearColor>> OutfitDyeColors = {
 			{ TEXT("DyePrimaryRGB"), FLinearColor(1, 1, 1, 1) }, { TEXT("DyeSecondaryRGB"), FLinearColor(1, 1, 1, 1) }, { TEXT("DyeAccentRGB"), FLinearColor(1, 1, 1, 1) },
+			{ TEXT("DirtTintRGB"), FLinearColor(0.18f, 0.14f, 0.10f, 1.0f) },
 		};
-		static const TArray<TPair<FString, float>> OutfitDyeFloats = { { TEXT("DyeStrength"), 0.0f } };
-
+		static const TArray<TPair<FString, float>> OutfitDyeFloats = {
+			{ TEXT("DyeStrength"), 0.0f }, { TEXT("PatternStyle"), 0.0f }, { TEXT("PatternStrength"), 0.0f },
+			{ TEXT("PatternTiling"), 10.0f }, { TEXT("TrimPatternStrength"), 0.0f }, { TEXT("FabricRoughnessBias"), 0.0f },
+			{ TEXT("FabricFade"), 0.0f }, { TEXT("HemDirtAmount"), 0.0f }, { TEXT("GrungeAmount"), 0.0f },
+		};
 		const FString MatName = Mat ? Mat->GetName() : FString();
+		const bool bIsLowerOutfit = MatName.Contains(TEXT("_Legs"), ESearchCase::IgnoreCase) ||
+			MatName.Contains(TEXT("_Feet"), ESearchCase::IgnoreCase) ||
+			MatName.Contains(TEXT("_Hands"), ESearchCase::IgnoreCase);
 		const bool bIsBodySkin = MatName.Contains(TEXT("BodySkin"), ESearchCase::IgnoreCase);
 		const bool bIsHeadSkin = MatName.Contains(TEXT("HeadSkin"), ESearchCase::IgnoreCase);
 		const bool bIsEye = MatName.Contains(TEXT("Eye"), ESearchCase::IgnoreCase) && !MatName.Contains(TEXT("Eyebrow"), ESearchCase::IgnoreCase) && !MatName.Contains(TEXT("Eyelash"), ESearchCase::IgnoreCase);
@@ -158,7 +165,37 @@ namespace MurimMutableCOBuild
 		if (bIsHeadSkin) { LinkFloats(HeadSkinOnlyFloats); }
 		if (bIsEye)  { LinkColors(EyeColors); LinkFloats(EyeFloats); }
 		if (bIsHair) { LinkColors(HairColors); LinkFloats(HairFloats); }
-		if (!bIsBodySkin && !bIsHeadSkin && !bIsEye && !bIsHair) { LinkColors(OutfitDyeColors); LinkFloats(OutfitDyeFloats); }
+		if (!bIsBodySkin && !bIsHeadSkin && !bIsEye && !bIsHair)
+		{
+			if (bIsLowerOutfit)
+			{
+				for (const TPair<FString, FLinearColor>& CKV : OutfitDyeColors)
+				{
+					if (UEdGraphPin* Pin = FindPinByNameOrFriendly(SecNode, EGPD_Input, CKV.Key))
+					{
+						Pin->bHidden = false;
+						const FString PKey = CKV.Key.StartsWith(TEXT("Dye")) ? (TEXT("Lower") + CKV.Key) : CKV.Key;
+						UEdGraphNode* CNode = GetOrCreateColorParam(Ctx.Graph, Ctx.ColorParamCache, PKey, CKV.Value, -2200, Ctx.ColorParamY);
+						LinkPins(FindPinByDirAndCategory(CNode, EGPD_Output), Pin, *PKey);
+					}
+				}
+				for (const TPair<FString, float>& FKV : OutfitDyeFloats)
+				{
+					if (UEdGraphPin* Pin = FindPinByNameOrFriendly(SecNode, EGPD_Input, FKV.Key))
+					{
+						Pin->bHidden = false;
+						const FString PKey = FKV.Key.Equals(TEXT("DyeStrength")) ? TEXT("LowerDyeStrength") : FKV.Key;
+						UEdGraphNode* FNode = GetOrCreateFloatParam(Ctx.Graph, Ctx.FloatParamCache, PKey, FKV.Value, -2200, Ctx.FloatParamY);
+						LinkPins(FindPinByDirAndCategory(FNode, EGPD_Output), Pin, *PKey);
+					}
+				}
+			}
+			else
+			{
+				LinkColors(OutfitDyeColors);
+				LinkFloats(OutfitDyeFloats);
+			}
+		}
 	}
 
 	UEdGraphPin* ApplyMorphChain(FMurimCOBuildContext& Ctx, UEdGraphPin* InputMeshPin, const TArray<FString>& MorphList, int32 StartX, int32 RowY)

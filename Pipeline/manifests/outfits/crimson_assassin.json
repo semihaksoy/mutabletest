@@ -20,6 +20,7 @@
       },
       "mask_names": {
         "torso": "SM_ClipVol_CrimsonAssassin_UnderTorso_M",
+        "hands": "SM_ClipVol_CrimsonAssassin_UnderHands_M",
         "legs": "SM_ClipVol_CrimsonAssassin_UnderLegs_M",
         "feet": "SM_ClipVol_CrimsonAssassin_UnderFeet_M"
       },
@@ -38,6 +39,7 @@
       },
       "mask_names": {
         "torso": "SM_ClipVol_CrimsonAssassin_UnderTorso_F",
+        "hands": "SM_ClipVol_CrimsonAssassin_UnderHands_F",
         "legs": "SM_ClipVol_CrimsonAssassin_UnderLegs_F",
         "feet": "SM_ClipVol_CrimsonAssassin_UnderFeet_F"
       },

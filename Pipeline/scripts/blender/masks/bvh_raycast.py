@@ -7,7 +7,7 @@ import math
 
 import bmesh
 import bpy
-from mathutils import Vector
+from mathutils import Vector, kdtree
 from mathutils.bvhtree import BVHTree
 
 
@@ -111,6 +111,49 @@ def _erode_rings(
         covered -= boundary
 
 
+def _prune_near_open_rims(
+    body_obj, garment_obj, covered: set[int], min_rim_dist_m: float
+) -> None:
+    """Remove body verts within min_rim_dist_m (3D) of any open garment boundary loop (>= 6 verts)."""
+    if min_rim_dist_m <= 0.0 or not covered:
+        return
+    bm_g = bmesh.new()
+    deps = bpy.context.evaluated_depsgraph_get()
+    eval_g = garment_obj.evaluated_get(deps)
+    mesh_g = eval_g.to_mesh()
+    bm_g.from_mesh(mesh_g)
+    bmesh.ops.transform(bm_g, matrix=garment_obj.matrix_world, verts=bm_g.verts)
+    bm_g.edges.ensure_lookup_table()
+    visited: set[int] = set()
+    rim_pts: list[Vector] = []
+    for e in bm_g.edges:
+        if not e.is_boundary or e.index in visited:
+            continue
+        stack, lp = [e], []
+        visited.add(e.index)
+        while stack:
+            cur = stack.pop()
+            for v in cur.verts:
+                lp.append(v.co.copy())
+                for le in v.link_edges:
+                    if le.is_boundary and le.index not in visited:
+                        visited.add(le.index)
+                        stack.append(le)
+        if len(lp) >= 6:
+            rim_pts.extend(lp)
+    bm_g.free()
+    eval_g.to_mesh_clear()
+    if not rim_pts:
+        return
+    kd = kdtree.KDTree(len(rim_pts))
+    for i, p in enumerate(rim_pts):
+        kd.insert(p, i)
+    kd.balance()
+    mw = body_obj.matrix_world
+    verts = body_obj.data.vertices
+    covered -= {vid for vid in covered if kd.find(mw @ verts[vid].co)[2] < min_rim_dist_m}
+
+
 def find_covered_body_verts(
     body_obj,
     garment_obj,
@@ -127,6 +170,7 @@ def find_covered_body_verts(
     extra_erode_bone_substrings: tuple[str, ...] = (),
     extra_erode_rings: int = 0,
     max_interior_island_verts: int = 300,
+    min_rim_dist_m: float = 0.0,
 ):
     bvh = build_bvh(garment_obj, mat_index_filter=mat_index_filter)
     body_bvh = build_bvh(body_obj, mat_index_filter=None)
@@ -138,6 +182,10 @@ def find_covered_body_verts(
 
     excluded_verts = _collect_bone_verts(body_obj, exclude_bone_substrings)
     extra_erode_zone_verts = _collect_bone_verts(body_obj, extra_erode_bone_substrings)
+
+    g_pts = [garment_obj.matrix_world @ v.co for v in garment_obj.data.vertices]
+    g_min = Vector((min(p.x for p in g_pts) - 0.02, min(p.y for p in g_pts) - 0.02, min(p.z for p in g_pts) - 0.02))
+    g_max = Vector((max(p.x for p in g_pts) + 0.02, max(p.y for p in g_pts) + 0.02, max(p.z for p in g_pts) + 0.02))
 
     covered: set[int] = set()
     for v in mesh.vertices:
@@ -153,7 +201,15 @@ def find_covered_body_verts(
         wn = (nmat @ v.normal).normalized()
         dirs = _cone_dirs(wn, cone_tan)
         center_hit, _, _, _ = bvh.ray_cast(wp - wn * 0.012, wn, max_ray_m + 0.012)
-        if center_hit is not None:
+        in_garment_aabb = (
+            g_min.x <= wp.x <= g_max.x and g_min.y <= wp.y <= g_max.y and g_min.z <= wp.z <= g_max.z
+        )
+        center_self_occl = (
+            center_hit is None
+            and in_garment_aabb
+            and body_bvh.ray_cast(wp + wn * 0.008, wn, 0.14)[0] is not None
+        )
+        if center_hit is not None or center_self_occl:
             hits = 1
             for d in dirs[1:]:
                 h, _, _, _ = bvh.ray_cast(wp - d * 0.010, d, max_ray_m + 0.010)
@@ -188,6 +244,8 @@ def find_covered_body_verts(
     _erode_rings(covered, adj, erode_rings, lambda vid: (mw @ mesh.vertices[vid].co).z > erode_above_z_m)
     if extra_erode_rings > 0 and extra_erode_zone_verts:
         _erode_rings(covered, adj, extra_erode_rings, lambda vid: vid in extra_erode_zone_verts)
+    if min_rim_dist_m > 0.0:
+        _prune_near_open_rims(body_obj, garment_obj, covered, min_rim_dist_m)
 
     # Solo Visibility Safety Trim Pass (3 passes)
     for _ in range(3):

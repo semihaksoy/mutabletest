@@ -64,6 +64,7 @@ def evaluate_gate_results(
         "standards_pass": bool(std_rep.get("pass")),
         "uv_pass": bool(uv_rep.get("pass")),
         "uv_p95_stretch": pg_uv.get("p95_stretch"),
+        "texture_tier": pg_uv.get("texture_tier", "full_pbr"),
         "rig_pass": rig_pass,
         "chaos_cloth_pass": cloth_pass,
     }
@@ -121,11 +122,7 @@ def _prepare_feet_hidden_zone_eval(body: Any, ob: Any) -> tuple[Any, float]:
 
 
 def run_pre_export_qa_gate(
-    blend_path: Path,
-    obj_name: str,
-    gender: str,
-    slot: str,
-    run_rig_qa: bool = True,
+    blend_path: Path, obj_name: str, gender: str, slot: str, run_rig_qa: bool = True
 ) -> dict[str, Any]:
     """Read-only pre-export gate on a .blend slot: hard-fails if Standards, UV, Rig, or Chaos Cloth checks fail."""
     import bpy
@@ -178,11 +175,7 @@ def run_pre_export_qa_gate(
         # Open-face/eye-slit Head hoods expose eyes inside the hood bbox (matches qa_standards_audit.py:529),
         # while exact tri-vs-tri BVH overlap with Body/MH_Head remains a strict hard-fail below.
         std_rep = audit_garment_standards(
-            ob,
-            arm,
-            std_colliders,
-            slot=slot,
-            max_poke_verts_allowed=(150 if slot == "Head" else 0),
+            ob, arm, std_colliders, slot=slot, max_poke_verts_allowed=(150 if slot == "Head" else 0)
         )
         tri_ov = int((std_rep.get("metrics") or {}).get("tri_overlap_pairs") or 0)
         if slot == "Head" and tri_ov > 0:
@@ -200,21 +193,47 @@ def run_pre_export_qa_gate(
     uv_rep = audit_uv_and_pbr_health([ob])
 
     rig_rep: dict[str, Any] | None = None
+    legs_hidden_z_cm: list[float] | None = None
+    torso_hidden_info: dict[str, Any] | None = None
+    outfit_dir = Path(blend_path).resolve().parent.parent
+    from slot_export_waivers import (
+        apply_legs_hidden_zone_mask,
+        apply_scoped_visual_waivers,
+        apply_torso_hidden_zone_mask,
+    )
+
     if run_rig_qa:
+        if slot == "Legs":
+            legs_hidden_z_cm = apply_legs_hidden_zone_mask(body, ob, FEET_MIN_UNMASKED_COLLAR_M)
+            bpy.context.view_layer.update()
+        elif slot in ("Torso", "Robe"):
+            torso_hidden_info = apply_torso_hidden_zone_mask(body, ob, outfit_dir, gender)
+            bpy.context.view_layer.update()
         with tempfile.TemporaryDirectory(prefix="murim_pre_export_qa_") as tmp_dir:
             rig_rep = run_aaa_rig_and_motion_qa(
-                arm,
-                [ob],
-                rig_colliders,
-                out_dir=tmp_dir,
-                render_sheets=False,
-                prefix="pre_export_gate",
-                include_gasp_anims=True,
+                arm, [ob], rig_colliders, out_dir=tmp_dir, render_sheets=False,
+                prefix="pre_export_gate", include_gasp_anims=True,
             )
 
     res = evaluate_gate_results(std_rep, uv_rep, obj_name, rig_rep)
+    rem_blocking, applied_waivers, rejected_waivers = apply_scoped_visual_waivers(
+        res["blocking_reasons"], slot, outfit_dir, ob=ob, arm=arm
+    )
+    if applied_waivers or rejected_waivers:
+        res["blocking_reasons"] = rem_blocking
+        res["pass"] = len(rem_blocking) == 0
+        if applied_waivers:
+            res["waived_reasons"] = applied_waivers
+            if not any(b.startswith("STANDARDS:") for b in rem_blocking):
+                res["standards_pass"] = True
+        if rejected_waivers:
+            res["rejected_waivers"] = rejected_waivers
     if feet_hidden_z_cm is not None:
         res["feet_hidden_zone_z_cm"] = feet_hidden_z_cm
+    if legs_hidden_z_cm is not None:
+        res["legs_hidden_zone_z_cm"] = legs_hidden_z_cm
+    if torso_hidden_info is not None:
+        res["torso_hidden_zone"] = torso_hidden_info
     return res
 
 

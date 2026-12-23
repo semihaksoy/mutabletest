@@ -95,8 +95,18 @@ def anti_crush_sleeve_warp(
     arm: bpy.types.Object,
     b_pts: np.ndarray,
     hinge_gain: float = 1.05,
+    hip_safe_z_guard: bool = False,
+    preserve_shoulder_cap: bool = False,
+    wrist_offset_m: float = 0.015,
 ) -> np.ndarray:
-    """2-bone Bezier sleeve warp with neutral armpit-underside anti-crush hinge (prevents 32->52.6 deg edge crush)."""
+    """2-bone Bezier sleeve warp with neutral armpit-underside anti-crush hinge (prevents 32->52.6 deg edge crush).
+
+    Opt-in flags (default=False, agent-supervised only):
+      - hip_safe_z_guard: restricts root slice & torso-adjacent warp strictly above belt/hip (ua_z - 0.20 m)
+        while keeping w_z = 1.0 across the full free sleeve (|X| >= 0.255 m) out to the wrist cuff.
+      - preserve_shoulder_cap: skips outer deltoid c_N squish so overhanging shoulder-cap flaps stay SI-free.
+      - wrist_offset_m: offset along forearm axis from hand_l/r (default +0.015; use -0.018 for rolled cuffs).
+    """
     V_out = V.copy()
     pel_z = float(bone_head_world(arm, "pelvis")[2])
     for side, sgn in (("l", 1.0), ("r", -1.0)):
@@ -104,15 +114,22 @@ def anti_crush_sleeve_warp(
         la = bone_head_world(arm, f"lowerarm_{side}")
         ha = bone_head_world(arm, f"hand_{side}")
         ua_x = abs(float(ua[0]))
-        z_floor = pel_z + 0.04
+        ua_z = float(ua[2])
+        z_floor = (ua_z - 0.34) if hip_safe_z_guard else (pel_z + 0.04)
+        z_root = (ua_z - 0.20) if hip_safe_z_guard else z_floor
 
-        arm_mask = (V[:, 0] * sgn >= ua_x + 0.005) & (V[:, 2] > z_floor)
+        if hip_safe_z_guard:
+            arm_mask = ((V[:, 0] * sgn >= 0.24) & (V[:, 2] > z_floor)) | (
+                (V[:, 0] * sgn >= ua_x + 0.015) & (V[:, 2] > z_root)
+            )
+        else:
+            arm_mask = (V[:, 0] * sgn >= ua_x + 0.005) & (V[:, 2] > z_floor)
         if arm_mask.sum() < 50:
             continue
         x_max = float((V[arm_mask, 0] * sgn).max())
 
-        def _slice_ctr(x_lo: float, x_hi: float) -> np.ndarray:
-            m = (V[:, 0] * sgn >= x_lo) & (V[:, 0] * sgn <= x_hi) & (V[:, 2] > z_floor)
+        def _slice_ctr(x_lo: float, x_hi: float, zf: float = z_floor) -> np.ndarray:
+            m = (V[:, 0] * sgn >= x_lo) & (V[:, 0] * sgn <= x_hi) & (V[:, 2] > zf)
             pts = V[m]
             return np.array([
                 sgn * 0.5 * (x_lo + x_hi),
@@ -120,9 +137,9 @@ def anti_crush_sleeve_warp(
                 0.5 * (float(pts[:, 2].min()) + float(pts[:, 2].max())),
             ], dtype=np.float64)
 
-        P0_src = _slice_ctr(ua_x + 0.014, ua_x + 0.064)
-        P1_src = _slice_ctr(0.5 * (ua_x + x_max) - 0.035, 0.5 * (ua_x + x_max) + 0.035)
-        P2_src = _slice_ctr(x_max - 0.045, x_max)
+        P0_src = _slice_ctr(ua_x + (0.025 if hip_safe_z_guard else 0.014), ua_x + (0.075 if hip_safe_z_guard else 0.064), z_root)
+        P1_src = _slice_ctr(0.5 * (ua_x + x_max) - 0.035, 0.5 * (ua_x + x_max) + 0.035, z_floor)
+        P2_src = _slice_ctr(x_max - 0.045, x_max, z_floor)
 
         seg_fa = ha - la
         L_fa = float(np.linalg.norm(seg_fa))
@@ -131,12 +148,13 @@ def anti_crush_sleeve_warp(
         t_b = (rel_b @ u_fa) / L_fa
         r_b = np.linalg.norm(rel_b - (t_b * L_fa)[:, None] * u_fa[None, :], axis=1)
         bm_el = (np.abs(t_b - 0.05) < 0.12) & (r_b < 0.085)
-        bm_wr = (np.abs(t_b - 0.92) < 0.10) & (r_b < 0.065)
+        bm_wr = (np.abs(t_b - (0.88 if hip_safe_z_guard else 0.92)) < (0.06 if hip_safe_z_guard else 0.10)) & (r_b < (0.055 if hip_safe_z_guard else 0.065))
         el_skin = b_pts[bm_el].mean(axis=0) if bm_el.sum() > 15 else la
-        wr_skin = b_pts[bm_wr].mean(axis=0) if bm_wr.sum() > 15 else (ha - 0.015 * u_fa)
+        wr_ref_t = 0.88 if hip_safe_z_guard else 0.92
+        wr_skin = b_pts[bm_wr].mean(axis=0) if bm_wr.sum() > 15 else (la + wr_ref_t * seg_fa)
 
-        ha_target = ha + 0.015 * u_fa
-        wr_target = ha_target + (wr_skin - (la + 0.92 * seg_fa))
+        ha_target = ha + wrist_offset_m * u_fa
+        wr_target = ha_target + (wr_skin - (la + wr_ref_t * seg_fa))
         el_target = la + (el_skin - (la + 0.05 * seg_fa))
 
         P0_dst = P0_src.copy()
@@ -149,10 +167,15 @@ def anti_crush_sleeve_warp(
         C_src_g, _ = _bezier_quad_eval(P0_src, P1_src_ctrl, P2_src, ts_grid)
         cand = np.flatnonzero((V[:, 0] * sgn >= ua_x - 0.031) & (V[:, 2] > z_floor))
         pts = V[cand]
+        ax_pts = pts[:, 0] * sgn
         t_v = ts_grid[np.argmin(np.sum((pts[:, None, :] - C_src_g[None, :, :]) ** 2, axis=2), axis=1)]
 
-        w_x = smoothstep(ua_x - 0.031, ua_x + 0.079, pts[:, 0] * sgn)
-        w = np.clip(0.55 * w_x + 0.45 * smoothstep(0.0, 0.24, t_v), 0.0, 1.0) * smoothstep(ua_x - 0.041, ua_x + 0.009, pts[:, 0] * sgn)
+        w_x = smoothstep(ua_x - 0.031, ua_x + 0.079, ax_pts)
+        w = np.clip(0.55 * w_x + 0.45 * smoothstep(0.0, 0.24, t_v), 0.0, 1.0) * smoothstep(ua_x - 0.041, ua_x + 0.009, ax_pts)
+        if hip_safe_z_guard:
+            # Keep w_z = 1.0 across entire free sleeve (|X| >= 0.255m); gate Z only near belt/hip!
+            w_free_arm = smoothstep(0.215, 0.255, ax_pts)
+            w = w * np.maximum(w_free_arm, smoothstep(ua_z - 0.27, ua_z - 0.21, pts[:, 2]))
 
         C_s, T_s = _bezier_quad_eval(P0_src, P1_src_ctrl, P2_src, t_v)
         C_d, T_d = _bezier_quad_eval(P0_dst, P1_dst, wr_target, t_v)
@@ -169,8 +192,9 @@ def anti_crush_sleeve_warp(
         sin_th = np.sqrt(np.maximum(0.0, 1.0 - np.clip(np.sum(T_s * T_d, axis=1), -1.0, 1.0) ** 2))
         c_T = c_T + np.maximum(0.0, -c_N) * sin_th * hinge_gain * (1.0 - smoothstep(0.14, 0.55, t_v))
 
-        delt_w = smoothstep(0.02, 0.18, t_v) * (1.0 - smoothstep(0.28, 0.50, t_v))
-        c_N = np.where(c_N > 0.045, c_N - (c_N - 0.045) * 0.26 * delt_w, c_N)
+        if not preserve_shoulder_cap:
+            delt_w = smoothstep(0.02, 0.18, t_v) * (1.0 - smoothstep(0.28, 0.50, t_v))
+            c_N = np.where(c_N > 0.045, c_N - (c_N - 0.045) * 0.26 * delt_w, c_N)
 
         mapped = C_d + c_T[:, None] * T_d + c_N[:, None] * N_d + c_B[:, None] * B_d
         V_out[cand] = pts * (1.0 - w[:, None]) + mapped * w[:, None]

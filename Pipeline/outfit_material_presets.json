@@ -1,0 +1,106 @@
+{
+  "_comment": "Single-source Murim outfit material preset table for UE 5.9 M_MurimOutfit_PBR (Full PBR TintMask R/G/B & Tier 1 UtilMask).",
+  "master_material": "/Game/MurimSim/Outfits/CrimsonAssassin/Materials/M_MurimOutfit_PBR",
+  "shared_detail_dir": "/Game/MurimSim/Outfits/Shared",
+  "presets": {
+    "linen": {
+      "label": "Keten / Pamuk Kumas",
+      "detail_normal": "/Game/MurimSim/Outfits/Shared/T_Shared_LinenWeave_N",
+      "detail_cavity": "/Game/MurimSim/Outfits/Shared/T_Shared_LinenWeave_Cav",
+      "detail_tiling": 38.0,
+      "detail_strength": 0.72,
+      "roughness_min": 0.85,
+      "roughness_max": 0.96,
+      "metallic": 0.0,
+      "specular": 0.14,
+      "micro_albedo_contrast": 0.28,
+      "curvature_wear": 0.22
+    },
+    "silk": {
+      "label": "Ipek / Saten Kumas",
+      "detail_normal": "/Game/MurimSim/Outfits/Shared/T_Shared_SilkWeave_N",
+      "detail_cavity": "/Game/MurimSim/Outfits/Shared/T_Shared_SilkWeave_Cav",
+      "detail_tiling": 28.0,
+      "detail_strength": 0.45,
+      "roughness_min": 0.68,
+      "roughness_max": 0.82,
+      "metallic": 0.0,
+      "specular": 0.18,
+      "micro_albedo_contrast": 0.14,
+      "curvature_wear": 0.16
+    },
+    "leather": {
+      "label": "Yipranmis Deri",
+      "detail_normal": "/Game/MurimSim/Outfits/Shared/T_Shared_LeatherGrain_N",
+      "detail_cavity": "/Game/MurimSim/Outfits/Shared/T_Shared_LeatherGrain_Cav",
+      "detail_tiling": 22.0,
+      "detail_strength": 0.75,
+      "roughness_min": 0.45,
+      "roughness_max": 0.65,
+      "metallic": 0.0,
+      "specular": 0.45,
+      "micro_albedo_contrast": 0.22,
+      "curvature_wear": 0.28
+    },
+    "steel": {
+      "label": "Celik / Demir Zirh",
+      "detail_normal": "/Game/MurimSim/Outfits/Shared/T_Shared_BrushedMetal_N",
+      "detail_cavity": "/Game/MurimSim/Outfits/Shared/T_Shared_BrushedMetal_Cav",
+      "detail_tiling": 18.0,
+      "detail_strength": 0.55,
+      "roughness_min": 0.18,
+      "roughness_max": 0.40,
+      "metallic": 1.0,
+      "specular": 0.50,
+      "micro_albedo_contrast": 0.12,
+      "curvature_wear": 0.30
+    },
+    "gold": {
+      "label": "Altin / Bronz Susleme",
+      "detail_normal": "/Game/MurimSim/Outfits/Shared/T_Shared_BrushedMetal_N",
+      "detail_cavity": "/Game/MurimSim/Outfits/Shared/T_Shared_BrushedMetal_Cav",
+      "detail_tiling": 20.0,
+      "detail_strength": 0.45,
+      "roughness_min": 0.22,
+      "roughness_max": 0.42,
+      "metallic": 1.0,
+      "specular": 0.50,
+      "micro_albedo_contrast": 0.12,
+      "curvature_wear": 0.24
+    }
+  },
+  "outfit_defaults": {
+    "CrimsonAssassin": {
+      "Head":  { "R": "linen",   "G": "leather", "B": "steel" },
+      "Torso": { "R": "linen",   "G": "leather", "B": "steel" },
+      "Hands": { "R": "linen",   "G": "leather", "B": "steel" },
+      "Legs":  { "R": "linen",   "G": "leather", "B": "steel" },
+      "Feet":  { "R": "linen",   "G": "leather", "B": "leather" }
+    },
+    "DefaultBase": {
+      "Torso": { "R": "linen",   "G": "linen",   "B": "leather" },
+      "Legs":  { "R": "linen",   "G": "linen",   "B": "leather" }
+    },
+    "Ronin": {
+      "Head":  { "R": "steel",   "G": "steel",   "B": "linen" },
+      "Torso": { "R": "linen",   "G": "leather", "B": "steel" },
+      "Hands": { "R": "leather", "G": "steel",   "B": "steel" },
+      "Legs":  { "R": "linen",   "G": "leather", "B": "steel" },
+      "Feet":  { "R": "steel",   "G": "leather", "B": "leather" }
+    }
+  },
+  "tier1_defaults": {
+    "CrimsonAssassin": {
+      "Head":  { "max_size": 1024, "colors": { "R": [0.7508, 0.0670, 0.1046], "G": [0.3536, 0.0926, 0.0686], "B": [0.2000, 0.2000, 0.2200] } },
+      "Legs":  { "max_size": 1024, "colors": { "R": [0.7508, 0.0670, 0.1046], "G": [0.3536, 0.0926, 0.0686], "B": [0.2000, 0.2000, 0.2200] } },
+      "Torso": { "max_size": 1024, "colors": { "R": [0.7508, 0.0670, 0.1046], "G": [0.3536, 0.0926, 0.0686], "B": [0.2000, 0.2000, 0.2200] } }
+    },
+    "DefaultBase": {
+      "Torso": { "max_size": 1024, "colors": { "R": [1.2600, 0.8620, 0.5150], "G": [1.3900, 0.9850, 0.6070], "B": [0.2000, 0.1800, 0.1600] } },
+      "Legs":  { "max_size": 1024, "colors": { "R": [0.2580, 0.1900, 0.1330], "G": [1.1400, 0.8600, 0.5890], "B": [0.2000, 0.1800, 0.1600] } }
+    },
+    "Ronin": {
+      "Legs":  { "max_size": 1024, "colors": { "R": [0.1150, 0.1290, 0.1500], "G": [0.1800, 0.1500, 0.1300], "B": [0.2200, 0.2200, 0.2400] } }
+    }
+  }
+}

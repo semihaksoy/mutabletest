@@ -395,6 +395,16 @@ public:
 	static bool WirePaket2DetailsOnCO(
 		UCustomizableObject* CustomizableObject,
 		bool bRecompileAndSave = true);
+
+	/**
+	 * In-place surgical upgrade of an existing CustomizableObject to wire slot-split outfit dye
+	 * (Upper Torso/Head Dye* vs Lower Legs/Feet/Hands LowerDye*) and procedural Fabric Pattern /
+	 * Wear / Hem-Dirt variation parameters onto all outfit CONodeSkeletalMeshSection nodes.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "MurimMutable")
+	static bool WireOutfitVariationParamsOnCO(
+		UCustomizableObject* CustomizableObject,
+		bool bRecompileAndSave = true);
 #endif
 
 	/**

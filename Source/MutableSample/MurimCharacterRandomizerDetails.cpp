@@ -308,33 +308,139 @@ namespace MurimRandInternal
 
 		if (Request.bIncludeOutfit)
 		{
-			const bool bWearHood = (Request.Archetype == EMurimArchetype::SwiftAssassin) && (Rng.GetFraction() < 0.35f);
-			SetEnumSafe(COI, CO, Out, TEXT("Outfit_Head"), bWearHood ? TEXT("CrimsonAssassin") : TEXT("None"));
-			SetEnumSafe(COI, CO, Out, TEXT("Outfit_Torso"), TEXT("CrimsonAssassin"));
-			SetEnumSafe(COI, CO, Out, TEXT("Outfit_Hands"), (Rng.GetFraction() < 0.80f) ? TEXT("CrimsonAssassin") : TEXT("None"));
-			SetEnumSafe(COI, CO, Out, TEXT("Outfit_Legs"), TEXT("CrimsonAssassin"));
-			SetEnumSafe(COI, CO, Out, TEXT("Outfit_Feet"), TEXT("CrimsonAssassin"));
-
-			static const FLinearColor GDyePalettes[5][3] =
+			auto PickOutfitSlot = [&](const TCHAR* ParamName, bool bAllowNone, float NoneChance)
 			{
-				{ SRGBHexToLinear(0x2A, 0x8E, 0xA0), SRGBHexToLinear(0xE8, 0xBC, 0x42), SRGBHexToLinear(0x28, 0x28, 0x34) },
-				{ SRGBHexToLinear(0xC8, 0x9B, 0x32), SRGBHexToLinear(0x54, 0x22, 0x20), SRGBHexToLinear(0x20, 0x1E, 0x24) },
-				{ SRGBHexToLinear(0x28, 0x2A, 0x32), SRGBHexToLinear(0x9E, 0x24, 0x28), SRGBHexToLinear(0xC9, 0xA6, 0x48) },
-				{ SRGBHexToLinear(0x68, 0x3C, 0x94), SRGBHexToLinear(0xD4, 0xB4, 0x68), SRGBHexToLinear(0x24, 0x20, 0x2C) },
-				{ SRGBHexToLinear(0x3A, 0x78, 0x4C), SRGBHexToLinear(0xCC, 0xB2, 0x76), SRGBHexToLinear(0x2A, 0x26, 0x22) },
+				if (!CO->ContainsParameter(ParamName)) return;
+				TArray<FString> NonNone;
+				const int32 N = CO->GetEnumParameterNumValues(ParamName);
+				for (int32 i = 0; i < N; ++i)
+				{
+					const FString Opt = CO->GetEnumParameterValue(ParamName, i);
+					if (!Opt.Equals(TEXT("None"), ESearchCase::IgnoreCase) && !Opt.IsEmpty()) NonNone.Add(Opt);
+				}
+				const FString Pick = (NonNone.Num() > 0 && (!bAllowNone || Rng.GetFraction() >= NoneChance))
+					? NonNone[Rng.RandRange(0, NonNone.Num() - 1)] : TEXT("None");
+				SetEnumSafe(COI, CO, Out, ParamName, Pick);
 			};
-			if (Rng.GetFraction() < 0.82f)
+
+			PickOutfitSlot(TEXT("Outfit_Head"), true, (Request.Archetype == EMurimArchetype::SwiftAssassin) ? 0.55f : 0.85f);
+			PickOutfitSlot(TEXT("Outfit_Torso"), false, 0.0f);
+			PickOutfitSlot(TEXT("Outfit_Hands"), true, 0.22f);
+			PickOutfitSlot(TEXT("Outfit_Legs"), false, 0.0f);
+			PickOutfitSlot(TEXT("Outfit_Feet"), false, 0.0f);
+
+			// Upper garment faction / regional Murim dye palettes (Primary, Secondary/Trim, Accent/Leather)
+			static const FLinearColor GUpperPalettes[8][3] =
 			{
-				const int32 Pal = Rng.RandRange(0, 4);
-				SetFloatClamped(COI, CO, Out, TEXT("DyeStrength"), 1.0f);
-				SetColorSafe(COI, CO, Out, TEXT("DyePrimaryRGB"), GDyePalettes[Pal][0]);
-				SetColorSafe(COI, CO, Out, TEXT("DyeSecondaryRGB"), GDyePalettes[Pal][1]);
-				SetColorSafe(COI, CO, Out, TEXT("DyeAccentRGB"), GDyePalettes[Pal][2]);
+				{ SRGBHexToLinear(0x2A, 0x7A, 0x8C), SRGBHexToLinear(0xDF, 0xD8, 0xC4), SRGBHexToLinear(0x2A, 0x26, 0x28) }, // Wudang Teal/Cream
+				{ SRGBHexToLinear(0xC4, 0x8F, 0x2D), SRGBHexToLinear(0x5A, 0x24, 0x1E), SRGBHexToLinear(0x22, 0x1E, 0x1E) }, // Shaolin Ochre/Maroon
+				{ SRGBHexToLinear(0x24, 0x26, 0x2E), SRGBHexToLinear(0x8E, 0x1E, 0x24), SRGBHexToLinear(0xC2, 0x9E, 0x44) }, // Demon Charcoal/Crimson/Gold
+				{ SRGBHexToLinear(0x4E, 0x36, 0x6E), SRGBHexToLinear(0xCE, 0xB4, 0x74), SRGBHexToLinear(0x26, 0x22, 0x2A) }, // Noble Plum/Gold
+				{ SRGBHexToLinear(0x36, 0x62, 0x44), SRGBHexToLinear(0xC8, 0xB8, 0x88), SRGBHexToLinear(0x2A, 0x24, 0x20) }, // Bamboo Jade/Sand
+				{ SRGBHexToLinear(0x32, 0x42, 0x64), SRGBHexToLinear(0xC4, 0xBE, 0xAE), SRGBHexToLinear(0x24, 0x22, 0x26) }, // Indigo Scholar
+				{ SRGBHexToLinear(0x6E, 0x5E, 0x4C), SRGBHexToLinear(0x4A, 0x3E, 0x32), SRGBHexToLinear(0x28, 0x22, 0x1C) }, // Wanderer Hemp/Earth
+				{ SRGBHexToLinear(0x8C, 0x26, 0x28), SRGBHexToLinear(0x28, 0x22, 0x24), SRGBHexToLinear(0xB8, 0x94, 0x46) }, // Crimson Guard
+			};
+			// Lower garment (Legs/Feet/Hands) natural neutral & dark contrast palettes
+			static const FLinearColor GLowerPalettes[5][3] =
+			{
+				{ SRGBHexToLinear(0x24, 0x24, 0x28), SRGBHexToLinear(0x38, 0x32, 0x2C), SRGBHexToLinear(0x20, 0x1C, 0x1A) }, // Charcoal / Dark Leather
+				{ SRGBHexToLinear(0x3A, 0x30, 0x26), SRGBHexToLinear(0x52, 0x44, 0x34), SRGBHexToLinear(0x28, 0x20, 0x18) }, // Dark Umber / Earth
+				{ SRGBHexToLinear(0x28, 0x32, 0x42), SRGBHexToLinear(0x3E, 0x3A, 0x36), SRGBHexToLinear(0x22, 0x20, 0x24) }, // Deep Indigo / Slate
+				{ SRGBHexToLinear(0x48, 0x42, 0x38), SRGBHexToLinear(0x34, 0x2E, 0x26), SRGBHexToLinear(0x24, 0x1E, 0x1A) }, // Raw Hemp Taupe
+				{ SRGBHexToLinear(0x2E, 0x22, 0x22), SRGBHexToLinear(0x48, 0x34, 0x2C), SRGBHexToLinear(0x22, 0x1C, 0x1A) }, // Oxblood Charcoal
+			};
+
+			if (Rng.GetFraction() < 0.88f)
+			{
+				const int32 UpIdx = Rng.RandRange(0, 7);
+				SetFloatClamped(COI, CO, Out, TEXT("DyeStrength"), Rng.FRandRange(0.75f, 1.0f));
+				SetColorSafe(COI, CO, Out, TEXT("DyePrimaryRGB"), GUpperPalettes[UpIdx][0]);
+				SetColorSafe(COI, CO, Out, TEXT("DyeSecondaryRGB"), GUpperPalettes[UpIdx][1]);
+				SetColorSafe(COI, CO, Out, TEXT("DyeAccentRGB"), GUpperPalettes[UpIdx][2]);
+
+				// 78% independent dark/neutral lower palette to break uniform "jumpsuit" look
+				const bool bIndependentLower = (Rng.GetFraction() < 0.78f);
+				const int32 LowIdx = Rng.RandRange(0, 4);
+				SetFloatClamped(COI, CO, Out, TEXT("LowerDyeStrength"), Rng.FRandRange(0.80f, 1.0f));
+				SetColorSafe(COI, CO, Out, TEXT("LowerDyePrimaryRGB"), bIndependentLower ? GLowerPalettes[LowIdx][0] : GUpperPalettes[UpIdx][0]);
+				SetColorSafe(COI, CO, Out, TEXT("LowerDyeSecondaryRGB"), bIndependentLower ? GLowerPalettes[LowIdx][1] : GUpperPalettes[UpIdx][1]);
+				SetColorSafe(COI, CO, Out, TEXT("LowerDyeAccentRGB"), bIndependentLower ? GLowerPalettes[LowIdx][2] : GUpperPalettes[UpIdx][2]);
 			}
 			else
 			{
 				SetFloatClamped(COI, CO, Out, TEXT("DyeStrength"), 0.0f);
+				SetFloatClamped(COI, CO, Out, TEXT("LowerDyeStrength"), 0.0f);
 			}
+
+			// Archetype-driven Fabric Pattern, Sheen/Matte Quality & Wear/Fade
+			float PatStyle = 0.0f, PatStr = 0.0f, TrimStr = 0.0f, RoughBias = 0.0f, Fade = 0.0f, HemDirt = 0.0f, Grunge = 0.0f;
+			if (Request.Archetype == EMurimArchetype::Scholar)
+			{
+				PatStyle = (Rng.GetFraction() < 0.72f) ? 3.0f : 1.0f; // Silk Cloud Brocade or Fine Cotton
+				PatStr = Rng.FRandRange(0.45f, 0.85f);
+				TrimStr = Rng.FRandRange(0.25f, 0.65f);
+				RoughBias = Rng.FRandRange(-0.24f, -0.06f);
+				Fade = Rng.FRandRange(0.0f, 0.14f);
+				HemDirt = Rng.FRandRange(0.0f, 0.15f);
+				Grunge = Rng.FRandRange(0.0f, 0.10f);
+			}
+			else if (bIsElder)
+			{
+				PatStyle = (Rng.GetFraction() < 0.55f) ? 4.0f : 3.0f; // Ornate Elder Brocade
+				PatStr = Rng.FRandRange(0.55f, 0.90f);
+				TrimStr = Rng.FRandRange(0.55f, 0.92f);
+				RoughBias = Rng.FRandRange(-0.22f, -0.05f);
+				Fade = Rng.FRandRange(0.0f, 0.18f);
+				HemDirt = Rng.FRandRange(0.0f, 0.18f);
+				Grunge = Rng.FRandRange(0.0f, 0.12f);
+			}
+			else if (Request.Archetype == EMurimArchetype::IronBodyBrute)
+			{
+				PatStyle = (Rng.GetFraction() < 0.60f) ? 2.0f : 0.0f; // Quilted padded or rugged plain
+				PatStr = (PatStyle > 0.5f) ? Rng.FRandRange(0.45f, 0.80f) : 0.0f;
+				TrimStr = Rng.FRandRange(0.0f, 0.25f);
+				RoughBias = Rng.FRandRange(0.02f, 0.16f);
+				Fade = Rng.FRandRange(0.15f, 0.48f);
+				HemDirt = Rng.FRandRange(0.25f, 0.68f);
+				Grunge = Rng.FRandRange(0.18f, 0.52f);
+			}
+			else if (Request.Archetype == EMurimArchetype::SwiftAssassin)
+			{
+				PatStyle = (Rng.GetFraction() < 0.40f) ? 1.0f : ((Rng.GetFraction() < 0.35f) ? 2.0f : 0.0f);
+				PatStr = (PatStyle > 0.5f) ? Rng.FRandRange(0.30f, 0.65f) : 0.0f;
+				TrimStr = Rng.FRandRange(0.10f, 0.45f);
+				RoughBias = Rng.FRandRange(-0.08f, 0.12f);
+				Fade = Rng.FRandRange(0.08f, 0.38f);
+				HemDirt = Rng.FRandRange(0.15f, 0.55f);
+				Grunge = Rng.FRandRange(0.10f, 0.38f);
+			}
+			else // SectDisciple
+			{
+				PatStyle = (Rng.GetFraction() < 0.50f) ? 1.0f : ((Rng.GetFraction() < 0.35f) ? 3.0f : 0.0f);
+				PatStr = (PatStyle > 0.5f) ? Rng.FRandRange(0.35f, 0.70f) : 0.0f;
+				TrimStr = Rng.FRandRange(0.20f, 0.55f);
+				RoughBias = Rng.FRandRange(-0.10f, 0.08f);
+				Fade = Rng.FRandRange(0.04f, 0.28f);
+				HemDirt = Rng.FRandRange(0.08f, 0.36f);
+				Grunge = Rng.FRandRange(0.05f, 0.24f);
+			}
+
+			// Regional soil / dust tint
+			FLinearColor DirtCol = SRGBHexToLinear(0x3E, 0x31, 0x24); // CentralPlains / Sichuan brown earth
+			if (EffectiveRegion == EMurimRegion::WesternDesert) DirtCol = SRGBHexToLinear(0x88, 0x72, 0x4E);
+			else if (EffectiveRegion == EMurimRegion::NorthernFrostlands) DirtCol = SRGBHexToLinear(0x5E, 0x62, 0x68);
+			else if (EffectiveRegion == EMurimRegion::SouthernJungle || EffectiveRegion == EMurimRegion::Jiangnan) DirtCol = SRGBHexToLinear(0x2E, 0x24, 0x1A);
+
+			SetFloatClamped(COI, CO, Out, TEXT("PatternStyle"), PatStyle);
+			SetFloatClamped(COI, CO, Out, TEXT("PatternStrength"), PatStr);
+			SetFloatClamped(COI, CO, Out, TEXT("PatternTiling"), Rng.FRandRange(8.0f, 14.0f));
+			SetFloatClamped(COI, CO, Out, TEXT("TrimPatternStrength"), TrimStr);
+			SetFloatClamped(COI, CO, Out, TEXT("FabricRoughnessBias"), RoughBias);
+			SetFloatClamped(COI, CO, Out, TEXT("FabricFade"), Fade);
+			SetFloatClamped(COI, CO, Out, TEXT("HemDirtAmount"), HemDirt);
+			SetFloatClamped(COI, CO, Out, TEXT("GrungeAmount"), Grunge);
+			SetColorSafe(COI, CO, Out, TEXT("DirtTintRGB"), DirtCol);
 		}
 	}
 }
