@@ -47,6 +47,13 @@ Desktop.ini
 Content/Developers/
 Content/Collections/
 
+# Heavy MetaHuman Base Skeletal Meshes (~340 MB, previously Git LFS — now backed up via Google Drive)
+# Eliminates GitHub LFS storage/bandwidth consumption completely.
+Content/MurimSim/Characters/Base/Male/SK_Male_MH.uasset
+Content/MurimSim/Characters/Base/Male/SK_Male_MH_Head.uasset
+Content/MurimSim/Characters/Base/Female/SK_Female_MH.uasset
+Content/MurimSim/Characters/Base/Female/SK_Female_MH_Head.uasset
+
 # Heavy Epic MetaHuman Haircard Groom meshes & 4K Hair Textures (~3.9 GB)
 # Distributed via Google Drive pack (keeps GitHub repo well below the 5 GB soft cap).
 Content/MurimSim/Characters/Grooms/
@@ -54,8 +61,13 @@ Content/MurimSim/Characters/Textures/Hair/
 
 # Standalone DCC RawAssets (.blend, raw FBX/GLB, Casc, heavy source textures) & Pipeline Python venv
 RawAssets/
+*.blend1
+*.blend2
+*.vcxproj*
 Pipeline/.venv/
 Pipeline/hub/runtime_logs/
 
-# Transient single-frame QA screenshot dumps (keep JSON reports & summary contact sheets)
+# Transient QA screenshots & temp render dumps (keep lightweight JSON reports only)
 Pipeline/qa/**/*_shots/
+Pipeline/qa/**/tmp_*/
+Pipeline/qa/**/*.png

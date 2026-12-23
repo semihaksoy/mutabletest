@@ -1,5 +1,2 @@
-# Selective Git LFS strictly for >50MB MetaHuman base skeletal mesh assets (keeps LFS well under GitHub's 1 GB free quota)
-Content/MurimSim/Characters/Base/Male/SK_Male_MH.uasset filter=lfs diff=lfs merge=lfs -text
-Content/MurimSim/Characters/Base/Male/SK_Male_MH_Head.uasset filter=lfs diff=lfs merge=lfs -text
-Content/MurimSim/Characters/Base/Female/SK_Female_MH.uasset filter=lfs diff=lfs merge=lfs -text
-Content/MurimSim/Characters/Base/Female/SK_Female_MH_Head.uasset filter=lfs diff=lfs merge=lfs -text
+# Zero-LFS policy: Heavy MetaHuman base meshes (>50 MB), Grooms, and RawAssets are ignored in .gitignore
+# and backed up via Pipeline/backup_gdrive.bat (Google Drive mirror + git bundle) so GitHub stays small & LFS-free.
